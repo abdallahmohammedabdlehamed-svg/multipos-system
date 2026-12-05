@@ -1,5 +1,6 @@
-const API_URL = 'http://127.0.0.1:8000/api/auth';
-const ADMIN_API_URL = 'http://127.0.0.1:8000/api/admin';
+const BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const API_URL = `${BASE_URL}/api/auth`;
+const ADMIN_API_URL = `${BASE_URL}/api/admin`;
 
 function buildDefaultPermissions(user) {
   const isOwner = (user?.role || 'owner') === 'owner';

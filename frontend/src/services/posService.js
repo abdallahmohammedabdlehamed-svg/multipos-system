@@ -1,6 +1,7 @@
 import { authService } from './authService';
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+const BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const API_BASE_URL = `${BASE_URL}/api`;
 
 async function request(endpoint, options = {}, { requireAdmin = false } = {}) {
   const token = authService.getToken();
