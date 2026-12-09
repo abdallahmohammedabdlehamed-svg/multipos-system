@@ -47,19 +47,26 @@ export default function Dashboard() {
 
   const storedUser =
     authService.getUser?.() ||
-    JSON.parse(localStorage.getItem('multipos_user') || sessionStorage.getItem('multipos_user') || 'null');
+    JSON.parse(
+      localStorage.getItem('multipos_user') ||
+        sessionStorage.getItem('multipos_user') ||
+        'null'
+    );
 
-  const savedBusiness = JSON.parse(localStorage.getItem('multipos_selected_business') || 'null');
+  const savedBusiness = JSON.parse(
+    localStorage.getItem('multipos_selected_business') || 'null'
+  );
 
   const [selectedId, setSelectedId] = useState(savedBusiness?.id || 'clothing');
-  const [showCustomInput, setShowCustomInput] = useState(savedBusiness?.id === 'custom');
+  const [showCustomInput, setShowCustomInput] = useState(
+    savedBusiness?.id === 'custom'
+  );
   const [customBusinessName, setCustomBusinessName] = useState(
     savedBusiness?.id === 'custom' ? savedBusiness.label : ''
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  // مزامنة النشاط من قاعدة البيانات وتنظيف الكاش القديم إذا لم يكن للمستخدم متجر بعد
   useEffect(() => {
     let isMounted = true;
 
@@ -121,7 +128,8 @@ export default function Dashboard() {
     const businessLabel =
       selectedId === 'custom'
         ? customBusinessName.trim()
-        : BUSINESS_TYPES.find((item) => item.id === selectedId)?.title || 'ملابس وأزياء';
+        : BUSINESS_TYPES.find((item) => item.id === selectedId)?.title ||
+          'ملابس وأزياء';
 
     setError('');
     setSaving(true);
@@ -134,7 +142,10 @@ export default function Dashboard() {
 
       navigate('/setup-store');
     } catch (err) {
-      setError(err.message || 'تعذر حفظ نوع النشاط، تأكد من تشغيل السيرفر وحاول مرة أخرى.');
+      setError(
+        err.message ||
+          'تعذر حفظ نوع النشاط، تأكد من تشغيل السيرفر وحاول مرة أخرى.'
+      );
     } finally {
       setSaving(false);
     }
@@ -165,13 +176,14 @@ export default function Dashboard() {
           alt=""
           className="w-full h-full object-cover object-left"
           style={{
-            WebkitMaskImage: 'linear-gradient(to right, black 64%, transparent 98%)',
+            WebkitMaskImage:
+              'linear-gradient(to right, black 64%, transparent 98%)',
             maskImage: 'linear-gradient(to right, black 64%, transparent 98%)',
           }}
         />
       </div>
 
-      {/* موجة كحلية أعلى اليسار لإبراز شعار MultiPOS بالكامل ومنع تداخل الظل الأبيض */}
+      {/* موجة كحلية أعلى اليسار لإبراز شعار MultiPOS */}
       <svg
         aria-hidden="true"
         className="hidden lg:block fixed top-0 left-0 w-107.5 xl:w-118.75 h-26.25 pointer-events-none select-none z-1"
@@ -189,7 +201,14 @@ export default function Dashboard() {
           fill="url(#logoBackdropWave)"
         />
         <defs>
-          <linearGradient id="logoBackdropWave" x1="0" y1="0" x2="405" y2="160" gradientUnits="userSpaceOnUse">
+          <linearGradient
+            id="logoBackdropWave"
+            x1="0"
+            y1="0"
+            x2="405"
+            y2="160"
+            gradientUnits="userSpaceOnUse"
+          >
             <stop offset="0%" stopColor="#1D2254" />
             <stop offset="60%" stopColor="#2F2A85" />
             <stop offset="100%" stopColor="#463EB5" />
@@ -197,7 +216,7 @@ export default function Dashboard() {
         </defs>
       </svg>
 
-      {/* موجة سفلية ناعمة تكمل امتداد الخلفية في الجانب الأيمن */}
+      {/* موجة سفلية ناعمة */}
       <svg
         aria-hidden="true"
         className="hidden lg:block fixed bottom-0 right-0 w-[68%] h-28 pointer-events-none z-0"
@@ -217,34 +236,39 @@ export default function Dashboard() {
         />
       </svg>
 
-      {/* العمود الأيسر: يثبت اللوجو داخل الموجة الكحلية ويحفظ مساحة الشنطة */}
+      {/* العمود الأيسر */}
       <aside className="hidden lg:flex lg:w-[320px] xl:w-92.5 shrink-0 flex-col justify-between relative z-10 pointer-events-none">
         <div className="pt-5 pl-6 pointer-events-auto">
           <BrandLogo variant="light" />
         </div>
 
         <p className="pb-3 pl-6 text-xs font-bold text-[#1A1D38]/85 pointer-events-auto">
-          MultiPOS <span className="font-normal text-slate-600">© 2026. All rights reserved.</span>
+          MultiPOS{' '}
+          <span className="font-normal text-slate-600">
+            © 2026. All rights reserved.
+          </span>
         </p>
       </aside>
 
-      {/* الجانب الأيمن: المحتوى العربي بالكامل */}
+      {/* الجانب الأيمن */}
       <main
         dir="rtl"
-        className="flex-1 flex flex-col justify-between px-4 sm:px-8 lg:px-10 py-2.5 relative z-10"
+        className="flex-1 flex flex-col justify-between px-3.5 sm:px-8 lg:px-10 py-3 lg:py-2.5 relative z-10"
       >
-        {/* الشريط العلوي: تحية المستخدم أعلى اليمين */}
-        <header className="flex items-center justify-between lg:justify-start w-full">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-[#DCE1F9] border-2 border-white shadow-sm flex items-center justify-center text-[#2B3270]">
-              <User className="w-5 h-5" />
+        {/* الشريط العلوي */}
+        <header className="flex items-center justify-between lg:justify-start gap-2 w-full">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#DCE1F9] border-2 border-white shadow-sm flex items-center justify-center text-[#2B3270] shrink-0">
+              <User className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
 
-            <span className="h-6 w-px bg-slate-300" />
+            <span className="h-6 w-px bg-slate-300 shrink-0" />
 
-            <div className="text-right leading-tight">
-              <p className="text-[11px] font-semibold text-[#646A85]">مرحباً بك</p>
-              <p className="text-sm font-extrabold text-[#1A1D38]">
+            <div className="text-right leading-tight min-w-0">
+              <p className="text-[10px] sm:text-[11px] font-semibold text-[#646A85]">
+                مرحباً بك
+              </p>
+              <p className="text-xs sm:text-sm font-extrabold text-[#1A1D38] truncate max-w-[120px] sm:max-w-none">
                 {storedUser?.name || 'أحمد محمد'}
               </p>
             </div>
@@ -253,49 +277,51 @@ export default function Dashboard() {
               type="button"
               onClick={handleLogout}
               title="تسجيل الخروج"
-              className="mr-1 p-1.5 rounded-xl text-slate-400 hover:text-red-600 hover:bg-white/80 transition cursor-pointer"
+              className="p-2 rounded-xl text-slate-500 hover:text-red-600 hover:bg-white/80 transition cursor-pointer shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="lg:hidden" dir="ltr">
+          <div className="lg:hidden shrink-0" dir="ltr">
             <BrandLogo variant="dark" />
           </div>
         </header>
 
-        {/* شبكة النقاط الزخرفية على الحافة اليمنى */}
+        {/* شبكة النقاط الزخرفية */}
         <div
           aria-hidden="true"
           className="hidden md:grid grid-cols-6 gap-2.5 absolute right-4 top-20 opacity-55 pointer-events-none"
         >
           {Array.from({ length: 24 }).map((_, idx) => (
-            <span key={idx} className="w-1.5 h-1.5 rounded-full bg-[#5344D6]" />
+            <span
+              key={idx}
+              className="w-1.5 h-1.5 rounded-full bg-[#5344D6]"
+            />
           ))}
         </div>
 
-        {/* القسم الأوسط: الخط الزمني + العنوان + البطاقات + زر المتابعة */}
-        <section className="w-full max-w-192.5 mx-auto my-auto">
-          {/* الخط الزمني للخطوات */}
+        {/* القسم الأوسط */}
+        <section className="w-full max-w-192.5 mx-auto my-auto py-2">
           <OnboardingStepper currentStep={2} />
 
-          {/* أيقونة المتجر بالخطين الجانبيين والعنوان */}
-          <div className="text-center mb-2.5">
-            <div className="flex items-center justify-center gap-4">
-              <span className="w-20 sm:w-28 h-[1.5px] bg-indigo-300/70 rounded-full" />
+          {/* العنوان */}
+          <div className="text-center mb-3">
+            <div className="flex items-center justify-center gap-3 sm:gap-4">
+              <span className="w-14 sm:w-28 h-[1.5px] bg-indigo-300/70 rounded-full" />
               <StoreHeaderIcon />
-              <span className="w-20 sm:w-28 h-[1.5px] bg-indigo-300/70 rounded-full" />
+              <span className="w-14 sm:w-28 h-[1.5px] bg-indigo-300/70 rounded-full" />
             </div>
 
-            <h1 className="text-2xl sm:text-[28px] font-extrabold text-[#1A1D38] mt-0.5">
+            <h1 className="text-xl sm:text-[28px] font-extrabold text-[#1A1D38] mt-1">
               ما نوع نشاطك التجاري؟
             </h1>
-            <p className="text-xs sm:text-sm font-medium text-[#5A5E78]">
+            <p className="text-xs sm:text-sm font-medium text-[#5A5E78] mt-0.5">
               اختر المجال الأقرب لنشاطك لنجهز لك الأدوات المناسبة.
             </p>
           </div>
 
-          {/* شبكة بطاقات الأنشطة التجارية (2 × 2) */}
+          {/* شبكة بطاقات الأنشطة التجارية */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {BUSINESS_TYPES.map(({ id, title, subtitle, Artwork }) => {
               const isSelected = selectedId === id;
@@ -306,24 +332,26 @@ export default function Dashboard() {
                   type="button"
                   disabled={saving}
                   onClick={() => handleSelectCard(id)}
-                  className={`group relative rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 transition-all duration-200 cursor-pointer disabled:opacity-75 ${
+                  className={`group relative rounded-2xl px-4 py-3 flex items-center justify-between gap-3 transition-all duration-200 cursor-pointer disabled:opacity-75 ${
                     isSelected
                       ? 'bg-[#ECE8FF]/95 border-2 border-[#5344D6] shadow-[0_12px_28px_-8px_rgba(83,68,214,0.28)] -translate-y-0.5'
                       : 'bg-white/90 backdrop-blur-xs border border-slate-200/90 hover:bg-white hover:border-indigo-300 hover:shadow-md'
                   }`}
                 >
-                  {/* دائرة الاختيار أعلى يمين البطاقة */}
                   <span
-                    className={`absolute top-3 right-3 w-5 h-5 rounded-full border-2 flex items-center justify-center transition ${
-                      isSelected ? 'border-[#5344D6] bg-white' : 'border-slate-300 bg-white'
+                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition shrink-0 ${
+                      isSelected
+                        ? 'border-[#5344D6] bg-white'
+                        : 'border-slate-300 bg-white'
                     }`}
                   >
-                    {isSelected && <span className="w-2.5 h-2.5 rounded-full bg-[#5344D6]" />}
+                    {isSelected && (
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#5344D6]" />
+                    )}
                   </span>
 
-                  {/* عنوان ووصف النشاط */}
-                  <div className="flex-1 text-center pr-4">
-                    <h2 className="text-lg sm:text-[19px] font-extrabold text-[#1A1D38]">
+                  <div className="flex-1 text-center min-w-0">
+                    <h2 className="text-base sm:text-[19px] font-extrabold text-[#1A1D38]">
                       {title}
                     </h2>
                     <p className="text-xs sm:text-[13px] font-medium text-[#646A85] mt-0.5">
@@ -331,8 +359,7 @@ export default function Dashboard() {
                     </p>
                   </div>
 
-                  {/* الرسم التوضيحي */}
-                  <div className="transition-transform duration-200 group-hover:scale-105">
+                  <div className="shrink-0 transition-transform duration-200 group-hover:scale-105">
                     <Artwork />
                   </div>
                 </button>
@@ -340,17 +367,17 @@ export default function Dashboard() {
             })}
           </div>
 
-          {/* شريط "نشاط آخر؟ يمكنك تحديده من هنا +" */}
-          <div className="mt-2.5">
+          {/* نشاط آخر */}
+          <div className="mt-3">
             {!showCustomInput ? (
               <button
                 type="button"
                 disabled={saving}
                 onClick={handleOpenCustom}
-                className="w-full rounded-2xl bg-white/85 hover:bg-white backdrop-blur-xs border border-slate-200/90 hover:border-indigo-300 py-2.5 px-5 flex items-center justify-center gap-3 text-sm font-bold text-[#1A1D38] shadow-xs transition cursor-pointer"
+                className="w-full rounded-2xl bg-white/85 hover:bg-white backdrop-blur-xs border border-slate-200/90 hover:border-indigo-300 py-2.5 px-4 flex items-center justify-center gap-2.5 text-xs sm:text-sm font-bold text-[#1A1D38] shadow-xs transition cursor-pointer"
               >
                 <span>نشاط آخر؟ يمكنك تحديده من هنا</span>
-                <span className="w-6 h-6 rounded-full bg-[#5344D6] text-white flex items-center justify-center shadow-sm">
+                <span className="w-6 h-6 rounded-full bg-[#5344D6] text-white flex items-center justify-center shadow-sm shrink-0">
                   <Plus className="w-4 h-4 stroke-[2.8]" />
                 </span>
               </button>
@@ -362,7 +389,7 @@ export default function Dashboard() {
                     type="text"
                     autoFocus
                     disabled={saving}
-                    placeholder="اكتب نوع نشاطك التجاري (مثال: صيدلية، مكتبة، مستحضرات تجميل...)"
+                    placeholder="اكتب نوع نشاطك التجاري (مثال: صيدلية، مكتبة...)"
                     value={customBusinessName}
                     onChange={(e) => {
                       setCustomBusinessName(e.target.value);
@@ -371,7 +398,7 @@ export default function Dashboard() {
                     className="w-full text-sm text-right text-[#1A1D38] placeholder:text-slate-400 outline-none"
                   />
                 </div>
-                <div className="flex items-center gap-2 justify-end">
+                <div className="grid grid-cols-2 sm:flex items-center gap-2">
                   <button
                     type="button"
                     disabled={saving}
@@ -380,7 +407,7 @@ export default function Dashboard() {
                       setSelectedId('clothing');
                       setCustomBusinessName('');
                     }}
-                    className="px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-white/70 transition cursor-pointer"
+                    className="px-3 py-2 rounded-xl text-xs font-bold text-slate-600 bg-white/70 hover:bg-white transition cursor-pointer"
                   >
                     إلغاء
                   </button>
@@ -388,7 +415,7 @@ export default function Dashboard() {
                     type="button"
                     disabled={saving}
                     onClick={handleContinue}
-                    className="px-4 py-2 rounded-xl bg-[#5344D6] text-white text-xs font-bold flex items-center gap-1.5 hover:opacity-95 transition cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-[#5344D6] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-95 transition cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
                     <span>تأكيد النشاط</span>
@@ -398,17 +425,19 @@ export default function Dashboard() {
             )}
 
             {error && (
-              <p className="text-center text-xs font-bold text-red-600 mt-1">{error}</p>
+              <p className="text-center text-xs font-bold text-red-600 mt-1.5">
+                {error}
+              </p>
             )}
           </div>
 
           {/* زر المتابعة الرئيسي */}
-          <div className="mt-3 flex justify-center">
+          <div className="mt-3.5 flex justify-center">
             <button
               type="button"
               disabled={saving}
               onClick={handleContinue}
-              className="w-full max-w-110 bg-linear-to-l from-[#4333BF] via-[#5344D6] to-[#6B5CE7] hover:opacity-95 disabled:opacity-70 disabled:cursor-not-allowed active:scale-[0.99] text-white font-extrabold text-base py-2.5 px-8 rounded-2xl shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-3 transition cursor-pointer"
+              className="w-full max-w-110 bg-linear-to-l from-[#4333BF] via-[#5344D6] to-[#6B5CE7] hover:opacity-95 disabled:opacity-70 disabled:cursor-not-allowed active:scale-[0.99] text-white font-extrabold text-sm sm:text-base py-3 px-6 rounded-2xl shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-3 transition cursor-pointer"
             >
               {saving ? (
                 <>
@@ -418,7 +447,7 @@ export default function Dashboard() {
               ) : (
                 <>
                   <span>متابعة</span>
-                  <span className="w-7 h-7 rounded-full bg-white text-[#4B3EC4] flex items-center justify-center">
+                  <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white text-[#4B3EC4] flex items-center justify-center">
                     <ArrowLeft className="w-4 h-4 stroke-[2.6]" />
                   </span>
                 </>
@@ -427,9 +456,14 @@ export default function Dashboard() {
           </div>
         </section>
 
-        {/* حقوق الملكية للموبايل */}
-        <footer dir="ltr" className="lg:hidden text-center text-xs font-bold text-[#1A1D38]/80 pt-2">
-          MultiPOS <span className="font-normal text-slate-500">© 2026. All rights reserved.</span>
+        <footer
+          dir="ltr"
+          className="lg:hidden text-center text-xs font-bold text-[#1A1D38]/80 pt-2"
+        >
+          MultiPOS{' '}
+          <span className="font-normal text-slate-500">
+            © 2026. All rights reserved.
+          </span>
         </footer>
       </main>
     </div>

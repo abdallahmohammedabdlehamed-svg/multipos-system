@@ -62,7 +62,9 @@ export default function Pos() {
   const searchInputRef = useRef(null);
 
   const storedUser = useMemo(() => authService.getUser(), []);
-  const [permissions, setPermissions] = useState(() => authService.getPermissions());
+  const [permissions, setPermissions] = useState(() =>
+    authService.getPermissions()
+  );
 
   const userRole = permissions?.role || storedUser?.role || 'owner';
   const canSwitchBusiness = Boolean(permissions?.can_switch_business);
@@ -79,9 +81,13 @@ export default function Pos() {
 
   const [businesses, setBusinesses] = useState(() => {
     try {
-      const savedList = JSON.parse(localStorage.getItem('multipos_stores') || 'null');
+      const savedList = JSON.parse(
+        localStorage.getItem('multipos_stores') || 'null'
+      );
       if (Array.isArray(savedList) && savedList.length > 0) return savedList;
-      const single = JSON.parse(localStorage.getItem('multipos_store') || 'null');
+      const single = JSON.parse(
+        localStorage.getItem('multipos_store') || 'null'
+      );
       return single ? [single] : [];
     } catch {
       return [];
@@ -131,7 +137,6 @@ export default function Pos() {
     }
   }, [activeBranchId]);
 
-  // سلة مستقلة لكل (نشاط + فرع)
   const scopeKey = `${activeBusinessId}__${activeBranchId}`;
   const [cartsByScope, setCartsByScope] = useState({});
   const [heldOrders, setHeldOrders] = useState([]);
@@ -139,17 +144,20 @@ export default function Pos() {
   const [showHeldList, setShowHeldList] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState(null);
 
-  const cart = useMemo(() => cartsByScope[scopeKey] || [], [cartsByScope, scopeKey]);
+  const cart = useMemo(
+    () => cartsByScope[scopeKey] || [],
+    [cartsByScope, scopeKey]
+  );
 
   const setCart = (updater) => {
     setCartsByScope((prev) => {
       const current = prev[scopeKey] || [];
-      const nextValue = typeof updater === 'function' ? updater(current) : updater;
+      const nextValue =
+        typeof updater === 'function' ? updater(current) : updater;
       return { ...prev, [scopeKey]: nextValue };
     });
   };
 
-  // حالات المنتجات والواجهة
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [productsRefreshTick, setProductsRefreshTick] = useState(0);
@@ -164,10 +172,8 @@ export default function Pos() {
   const [nowClock, setNowClock] = useState(() => new Date());
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // بوابة تحقق المدير (Admin Gate)
   const [adminGateTarget, setAdminGateTarget] = useState(null);
 
-  // خصائص الأنشطة
   const [selectedSize, setSelectedSize] = useState('L');
   const [selectedColor, setSelectedColor] = useState('أسود');
   const [weightKg, setWeightKg] = useState(1);
@@ -176,7 +182,6 @@ export default function Pos() {
   const [tableNumber, setTableNumber] = useState('T-01');
   const [kitchenNote, setKitchenNote] = useState('');
 
-  // الحساب والدفع
   const [discountAmount, setDiscountAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [paidAmount, setPaidAmount] = useState('');
@@ -184,7 +189,6 @@ export default function Pos() {
   const [splitCard, setSplitCard] = useState('');
   const [lastReceipt, setLastReceipt] = useState(null);
 
-  // 1. جلب بيانات المتجر والصلاحيات عند الفتح
   useEffect(() => {
     let isMounted = true;
     storeService
@@ -211,7 +215,6 @@ export default function Pos() {
     };
   }, []);
 
-  // 2. جلب الفروع عند تحديد/تغيير النشاط التجاري
   useEffect(() => {
     if (!activeBusinessId) return;
     let isMounted = true;
@@ -240,7 +243,6 @@ export default function Pos() {
     };
   }, [activeBusinessId]);
 
-  // 3. جلب المنتجات والمخزون للفرع النشط
   const currentProductsKey = `${activeBranchId}__${selectedFilter}__${searchQuery}__${productsRefreshTick}`;
   const isLoadingProducts =
     Boolean(activeBranchId) && loadedProductsKey !== currentProductsKey;
@@ -278,7 +280,6 @@ export default function Pos() {
     };
   }, [activeBranchId, selectedFilter, searchQuery, currentProductsKey]);
 
-  // 4. جلب الفواتير المعلقة للفرع النشط
   useEffect(() => {
     if (!activeBranchId) return;
     let cancelled = false;
@@ -299,7 +300,6 @@ export default function Pos() {
     };
   }, [activeBranchId, heldRefreshTick]);
 
-  // مراقبة الاتصال والوقت واختصار F2
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
@@ -327,16 +327,23 @@ export default function Pos() {
   const businessType =
     activeBusiness?.business_type || storeData?.business_type || 'clothing';
   const businessLabel =
-    activeBusiness?.business_label || storeData?.business_label || 'ملابس وأزياء';
+    activeBusiness?.business_label ||
+    storeData?.business_label ||
+    'ملابس وأزياء';
   const storeName = activeBusiness?.name || storeData?.name || 'متجري';
   const currency = activeBusiness?.currency || storeData?.currency || 'EGP';
-  const taxRate = Number(activeBusiness?.tax_rate ?? storeData?.tax_rate ?? 14);
+  const taxRate = Number(
+    activeBusiness?.tax_rate ?? storeData?.tax_rate ?? 14
+  );
   const settings = activeBusiness?.settings || storeData?.settings || {};
 
   const hasBarcode = settings.use_barcode ?? settings.barcode ?? true;
-  const hasWeightSales = settings.sell_by_weight ?? settings.weight_sales ?? false;
-  const hasSerialTracking = settings.serial_numbers ?? settings.serial_tracking ?? false;
-  const hasKitchenScreen = settings.kitchen_screen ?? settings.kitchen_display ?? false;
+  const hasWeightSales =
+    settings.sell_by_weight ?? settings.weight_sales ?? false;
+  const hasSerialTracking =
+    settings.serial_numbers ?? settings.serial_tracking ?? false;
+  const hasKitchenScreen =
+    settings.kitchen_screen ?? settings.kitchen_display ?? false;
   const hasDelivery = settings.delivery_service ?? settings.delivery ?? false;
 
   const openProtectedRoute = (route, label) => {
@@ -579,7 +586,9 @@ export default function Pos() {
         status: 'held',
         order_type: businessType === 'cafe' ? orderType : 'retail',
         table_number:
-          businessType === 'cafe' && orderType === 'dine_in' ? tableNumber : null,
+          businessType === 'cafe' && orderType === 'dine_in'
+            ? tableNumber
+            : null,
         kitchen_note: kitchenNote.trim() || null,
         discount_amount: effectiveDiscount,
         items: cart.map((item) => ({
@@ -640,7 +649,8 @@ export default function Pos() {
   };
 
   const handleCheckout = async () => {
-    if (cart.length === 0 || isSubmitting || !isSplitValid || !activeBranchId) return;
+    if (cart.length === 0 || isSubmitting || !isSplitValid || !activeBranchId)
+      return;
     setIsSubmitting(true);
     setStockAlertMsg('');
 
@@ -650,7 +660,9 @@ export default function Pos() {
         status: 'completed',
         order_type: businessType === 'cafe' ? orderType : 'retail',
         table_number:
-          businessType === 'cafe' && orderType === 'dine_in' ? tableNumber : null,
+          businessType === 'cafe' && orderType === 'dine_in'
+            ? tableNumber
+            : null,
         kitchen_note: kitchenNote.trim() || null,
         discount_amount: effectiveDiscount,
         payment_method: paymentMethod,
@@ -734,49 +746,67 @@ export default function Pos() {
       className="min-h-screen w-full bg-linear-to-br from-[#EAEFFA] via-[#F4F6FC] to-[#E3E8FA] flex flex-col"
     >
       {/* Header */}
-      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div dir="ltr">
-              <BrandLogo variant="dark" />
-            </div>
-            <span className="h-6 w-px bg-slate-200 hidden sm:block" />
-
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-extrabold text-[#1A1D38]">{storeName}</h1>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#ECE8FF] text-[#4B3EC4]">
-                  {businessLabel}
-                </span>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                  {activeBranch.name}
-                </span>
+      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 sm:px-6 py-3 space-y-2.5">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div className="flex items-start sm:items-center justify-between md:justify-start gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div dir="ltr" className="shrink-0">
+                <BrandLogo variant="dark" />
               </div>
-              <p className="text-[11px] text-[#646A85] flex flex-wrap items-center gap-2.5 mt-0.5">
-                <span>العملة: {currency}</span>
-                <span>•</span>
-                <span>الضريبة: {taxRate}%</span>
-                <span>•</span>
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-[#5344D6]" />
-                  {formattedDateTime}
-                </span>
-                <span>•</span>
-                <span
-                  className={`inline-flex items-center gap-1 font-bold ${
-                    isOnline ? 'text-emerald-700' : 'text-amber-700'
-                  }`}
-                >
-                  {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-                  {isOnline ? 'متصل' : 'غير متصل'}
-                </span>
-              </p>
+              <span className="h-6 w-px bg-slate-200 hidden sm:block shrink-0" />
+
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h1 className="text-sm sm:text-base font-extrabold text-[#1A1D38] truncate">
+                    {storeName}
+                  </h1>
+                  <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#ECE8FF] text-[#4B3EC4] shrink-0">
+                    {businessLabel}
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0">
+                    {activeBranch.name}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#646A85] flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                  <span>العملة: {currency}</span>
+                  <span>•</span>
+                  <span>الضريبة: {taxRate}%</span>
+                  <span className="hidden sm:inline">•</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="w-3 h-3 text-[#5344D6]" />
+                    {formattedDateTime}
+                  </span>
+                  <span>•</span>
+                  <span
+                    className={`inline-flex items-center gap-1 font-bold ${
+                      isOnline ? 'text-emerald-700' : 'text-amber-700'
+                    }`}
+                  >
+                    {isOnline ? (
+                      <Wifi className="w-3 h-3" />
+                    ) : (
+                      <WifiOff className="w-3 h-3" />
+                    )}
+                    {isOnline ? 'متصل' : 'غير متصل'}
+                  </span>
+                </p>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="تسجيل الخروج"
+              className="md:hidden p-2 rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 transition cursor-pointer shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* أزرار الهيدر: شبكة متناسقة على الموبايل وصف مرن على الشاشات الأكبر */}
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             {heldOrders.length > 0 && (
-              <div className="relative">
+              <div className="relative col-span-2 sm:col-span-1">
                 <button
                   type="button"
                   onClick={() =>
@@ -784,14 +814,14 @@ export default function Pos() {
                       ? recallHeldOrder(heldOrders[0].id)
                       : setShowHeldList((v) => !v)
                   }
-                  className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-extrabold flex items-center gap-1.5 border border-amber-200 transition cursor-pointer"
+                  className="w-full justify-center px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-extrabold flex items-center gap-1.5 border border-amber-200 transition cursor-pointer"
                 >
-                  <PlayCircle className="w-4 h-4" />
+                  <PlayCircle className="w-4 h-4 shrink-0" />
                   <span>استرجاع ({heldOrders.length})</span>
                 </button>
 
                 {showHeldList && heldOrders.length > 1 && (
-                  <div className="absolute left-0 mt-1.5 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-40 space-y-1">
+                  <div className="absolute left-0 right-0 sm:right-auto mt-1.5 w-full sm:w-64 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-40 space-y-1">
                     {heldOrders.map((h) => (
                       <button
                         key={h.id}
@@ -815,18 +845,20 @@ export default function Pos() {
             <button
               type="button"
               onClick={() => openProtectedRoute('/admin', 'لوحة الإدارة')}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-[#1A1D38] text-xs font-extrabold flex items-center gap-1.5 border border-slate-200/80 transition cursor-pointer"
+              className="justify-center px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-[#1A1D38] text-xs font-extrabold flex items-center gap-1.5 border border-slate-200/80 transition cursor-pointer"
             >
-              <LayoutDashboard className="w-4 h-4 text-[#5344D6]" />
+              <LayoutDashboard className="w-4 h-4 text-[#5344D6] shrink-0" />
               <span>لوحة الإدارة</span>
             </button>
 
             <button
               type="button"
-              onClick={() => openProtectedRoute('/setup-store', 'إعدادات النشاط')}
-              className="px-3 py-1.5 rounded-xl bg-[#F5F3FF] hover:bg-[#ECE8FF] text-[#4B3EC4] text-xs font-extrabold flex items-center gap-1.5 border border-indigo-200/70 transition cursor-pointer"
+              onClick={() =>
+                openProtectedRoute('/setup-store', 'إعدادات النشاط')
+              }
+              className="justify-center px-3 py-2 rounded-xl bg-[#F5F3FF] hover:bg-[#ECE8FF] text-[#4B3EC4] text-xs font-extrabold flex items-center gap-1.5 border border-indigo-200/70 transition cursor-pointer"
             >
-              <SlidersHorizontal className="w-4 h-4" />
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
               <span>الإعدادات</span>
             </button>
 
@@ -846,7 +878,7 @@ export default function Pos() {
               type="button"
               onClick={handleLogout}
               title="تسجيل الخروج"
-              className="p-2 rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+              className="hidden md:flex p-2 rounded-xl text-slate-500 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -854,16 +886,18 @@ export default function Pos() {
         </div>
 
         {/* شريط التبديل بين الأنشطة والفروع + البحث والباركود */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <label className="flex items-center gap-1.5 bg-[#F6F7FC] border border-slate-200/80 rounded-xl px-2.5 py-1.5 text-xs">
-              <Store className="w-3.5 h-3.5 text-[#5344D6]" />
-              <span className="font-bold text-[#646A85]">النشاط:</span>
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pt-2 border-t border-slate-100">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2">
+            <label className="flex items-center justify-between sm:justify-start gap-1.5 bg-[#F6F7FC] border border-slate-200/80 rounded-xl px-3 py-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#646A85] shrink-0">
+                <Store className="w-3.5 h-3.5 text-[#5344D6]" />
+                <span>النشاط:</span>
+              </span>
               <select
                 disabled={!canSwitchBusiness || businesses.length <= 1}
                 value={activeBusinessId}
                 onChange={(e) => requestSwitch('business', e.target.value)}
-                className="bg-transparent font-extrabold text-[#1A1D38] outline-none disabled:opacity-70 cursor-pointer"
+                className="bg-transparent font-extrabold text-[#1A1D38] outline-none disabled:opacity-70 cursor-pointer truncate max-w-[190px] sm:max-w-none"
               >
                 {businesses.map((biz) => (
                   <option key={biz.id} value={biz.id}>
@@ -873,14 +907,16 @@ export default function Pos() {
               </select>
             </label>
 
-            <label className="flex items-center gap-1.5 bg-[#F6F7FC] border border-slate-200/80 rounded-xl px-2.5 py-1.5 text-xs">
-              <Building2 className="w-3.5 h-3.5 text-[#5344D6]" />
-              <span className="font-bold text-[#646A85]">الفرع:</span>
+            <label className="flex items-center justify-between sm:justify-start gap-1.5 bg-[#F6F7FC] border border-slate-200/80 rounded-xl px-3 py-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#646A85] shrink-0">
+                <Building2 className="w-3.5 h-3.5 text-[#5344D6]" />
+                <span>الفرع:</span>
+              </span>
               <select
                 disabled={!canSwitchBranch || branches.length <= 1}
                 value={activeBranchId}
                 onChange={(e) => requestSwitch('branch', e.target.value)}
-                className="bg-transparent font-extrabold text-[#1A1D38] outline-none disabled:opacity-70 cursor-pointer"
+                className="bg-transparent font-extrabold text-[#1A1D38] outline-none disabled:opacity-70 cursor-pointer truncate max-w-[190px] sm:max-w-none"
               >
                 {branches.map((br) => (
                   <option key={br.id} value={br.id}>
@@ -891,7 +927,7 @@ export default function Pos() {
             </label>
           </div>
 
-          <div className="flex-1 min-w-57.5 max-w-md bg-[#F6F7FC] border border-slate-200/80 rounded-xl px-3 py-1.5 flex items-center gap-2">
+          <div className="w-full lg:max-w-md bg-[#F6F7FC] border border-slate-200/80 rounded-xl px-3 py-2 flex items-center gap-2">
             <Search className="w-4 h-4 text-[#5344D6] shrink-0" />
             <input
               ref={searchInputRef}
@@ -910,7 +946,7 @@ export default function Pos() {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="text-[11px] font-bold text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="text-[11px] font-bold text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
               >
                 مسح
               </button>
@@ -937,7 +973,7 @@ export default function Pos() {
         }}
       />
 
-      {/* تحذير تبديل النشاط أو الفرع بوجود سلة مفتوحة */}
+      {/* تحذير تبديل النشاط أو الفرع */}
       {pendingSwitch && (
         <div className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-100 space-y-4">
@@ -955,9 +991,12 @@ export default function Pos() {
               </button>
             </div>
             <p className="text-xs text-[#5A5E78] leading-relaxed font-semibold">
-              لن يتم نقل السلة تلقائياً إلى النشاط أو الفرع الجديد للحفاظ على استقلالية البيانات. يمكنك حفظ السلة الحالية كمسودة في <strong>{activeBranch.name}</strong> ثم التبديل، أو إلغاء التبديل.
+              لن يتم نقل السلة تلقائياً إلى النشاط أو الفرع الجديد للحفاظ على
+              استقلالية البيانات. يمكنك حفظ السلة الحالية كمسودة في{' '}
+              <strong>{activeBranch.name}</strong> ثم التبديل، أو إلغاء
+              التبديل.
             </p>
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setPendingSwitch(null)}
@@ -979,15 +1018,17 @@ export default function Pos() {
       )}
 
       {/* جسم صفحة الكاشير */}
-      <main className="flex-1 max-w-360 w-full mx-auto p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <main className="flex-1 max-w-360 w-full mx-auto p-3.5 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Categories Sidebar */}
         <aside className="lg:col-span-2 bg-white/95 rounded-2xl border border-white shadow-sm p-3 h-fit">
-          <p className="text-[11px] font-extrabold text-[#646A85] px-2 mb-2">التصنيفات</p>
+          <p className="text-[11px] font-extrabold text-[#646A85] px-2 mb-2">
+            التصنيفات
+          </p>
           <div className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0">
             <button
               type="button"
               onClick={() => setSelectedFilter('all')}
-              className={`px-3 py-2 rounded-xl text-xs font-extrabold text-right whitespace-nowrap transition cursor-pointer ${
+              className={`px-3 py-2 rounded-xl text-xs font-extrabold text-right whitespace-nowrap shrink-0 transition cursor-pointer ${
                 selectedFilter === 'all'
                   ? 'bg-[#ECE8FF] text-[#4B3EC4]'
                   : 'text-[#5A5E78] hover:bg-slate-50'
@@ -999,7 +1040,7 @@ export default function Pos() {
             <button
               type="button"
               onClick={() => setSelectedFilter('featured')}
-              className={`px-3 py-2 rounded-xl text-xs font-extrabold text-right whitespace-nowrap inline-flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-3 py-2 rounded-xl text-xs font-extrabold text-right whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition cursor-pointer ${
                 selectedFilter === 'featured'
                   ? 'bg-[#ECE8FF] text-[#4B3EC4]'
                   : 'text-[#5A5E78] hover:bg-slate-50'
@@ -1012,7 +1053,7 @@ export default function Pos() {
             <button
               type="button"
               onClick={() => setSelectedFilter('offers')}
-              className={`px-3 py-2 rounded-xl text-xs font-extrabold text-right whitespace-nowrap inline-flex items-center gap-1.5 transition cursor-pointer ${
+              className={`px-3 py-2 rounded-xl text-xs font-extrabold text-right whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition cursor-pointer ${
                 selectedFilter === 'offers'
                   ? 'bg-[#ECE8FF] text-[#4B3EC4]'
                   : 'text-[#5A5E78] hover:bg-slate-50'
@@ -1027,7 +1068,7 @@ export default function Pos() {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedFilter(cat)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold text-right whitespace-nowrap transition cursor-pointer ${
+                className={`px-3 py-2 rounded-xl text-xs font-bold text-right whitespace-nowrap shrink-0 transition cursor-pointer ${
                   selectedFilter === cat
                     ? 'bg-[#ECE8FF] text-[#4B3EC4] font-extrabold'
                     : 'text-[#5A5E78] hover:bg-slate-50'
@@ -1040,7 +1081,7 @@ export default function Pos() {
         </aside>
 
         {/* Products Area */}
-        <section className="lg:col-span-6 space-y-3.5">
+        <section className="lg:col-span-6 space-y-3.5 min-w-0">
           {businessType === 'clothing' && settings.sizes_colors && (
             <div className="bg-white/95 rounded-2xl border border-white shadow-sm p-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs font-extrabold text-[#1A1D38]">
@@ -1055,11 +1096,13 @@ export default function Pos() {
                     onChange={(e) => setSelectedSize(e.target.value)}
                     className="bg-[#F6F7FC] border border-slate-200 rounded-lg px-2 py-1 text-xs font-extrabold text-[#1A1D38] outline-none"
                   >
-                    {['S', 'M', 'L', 'XL', 'XXL', '30', '32', '34', '36'].map((sz) => (
-                      <option key={sz} value={sz}>
-                        {sz}
-                      </option>
-                    ))}
+                    {['S', 'M', 'L', 'XL', 'XXL', '30', '32', '34', '36'].map(
+                      (sz) => (
+                        <option key={sz} value={sz}>
+                          {sz}
+                        </option>
+                      )
+                    )}
                   </select>
                 </label>
 
@@ -1070,13 +1113,19 @@ export default function Pos() {
                     onChange={(e) => setSelectedColor(e.target.value)}
                     className="bg-[#F6F7FC] border border-slate-200 rounded-lg px-2 py-1 text-xs font-extrabold text-[#1A1D38] outline-none"
                   >
-                    {['أسود', 'أبيض', 'كحلي', 'رمادي', 'زيتي', 'أزرق غامق', 'أوف وايت'].map(
-                      (clr) => (
-                        <option key={clr} value={clr}>
-                          {clr}
-                        </option>
-                      )
-                    )}
+                    {[
+                      'أسود',
+                      'أبيض',
+                      'كحلي',
+                      'رمادي',
+                      'زيتي',
+                      'أزرق غامق',
+                      'أوف وايت',
+                    ].map((clr) => (
+                      <option key={clr} value={clr}>
+                        {clr}
+                      </option>
+                    ))}
                   </select>
                 </label>
               </div>
@@ -1123,11 +1172,11 @@ export default function Pos() {
                   <Utensils className="w-4 h-4 text-[#5344D6]" />
                   <span>الطلب والطاولة:</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   <select
                     value={orderType}
                     onChange={(e) => setOrderType(e.target.value)}
-                    className="bg-[#F6F7FC] border border-slate-200 rounded-xl px-2.5 py-1 text-xs font-bold text-[#1A1D38] outline-none"
+                    className="bg-[#F6F7FC] border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#1A1D38] outline-none"
                   >
                     <option value="dine_in">صالة</option>
                     <option value="takeaway">تيك أواي</option>
@@ -1139,7 +1188,7 @@ export default function Pos() {
                       value={tableNumber}
                       onChange={(e) => setTableNumber(e.target.value)}
                       placeholder="طاولة"
-                      className="w-20 bg-[#F6F7FC] border border-slate-200 rounded-xl px-2 py-1 text-center text-xs font-bold text-[#1A1D38] outline-none"
+                      className="w-20 bg-[#F6F7FC] border border-slate-200 rounded-xl px-2 py-1.5 text-center text-xs font-bold text-[#1A1D38] outline-none"
                     />
                   )}
                   {hasKitchenScreen && (
@@ -1148,7 +1197,7 @@ export default function Pos() {
                       value={kitchenNote}
                       onChange={(e) => setKitchenNote(e.target.value)}
                       placeholder="ملاحظات المطبخ..."
-                      className="w-40 bg-[#F6F7FC] border border-slate-200 rounded-xl px-2.5 py-1 text-xs font-semibold text-[#1A1D38] outline-none"
+                      className="flex-1 sm:w-40 bg-[#F6F7FC] border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#1A1D38] outline-none"
                     />
                   )}
                 </div>
@@ -1157,10 +1206,10 @@ export default function Pos() {
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#646A85]">
-              مخزون: <strong className="text-[#1A1D38]">{activeBranch.name}</strong> (
-              {products.length} منتج)
+              مخزون: <strong className="text-[#1A1D38]">{activeBranch.name}</strong>{' '}
+              ({products.length} منتج)
             </span>
-            <div className="inline-flex items-center bg-white/90 border border-slate-200/80 rounded-xl p-0.5">
+            <div className="inline-flex items-center bg-white/90 border border-slate-200/80 rounded-xl p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
@@ -1197,7 +1246,7 @@ export default function Pos() {
               <button
                 type="button"
                 onClick={() => setStockAlertMsg('')}
-                className="text-[11px] underline cursor-pointer"
+                className="text-[11px] underline cursor-pointer shrink-0"
               >
                 إغلاق
               </button>
@@ -1229,7 +1278,8 @@ export default function Pos() {
                 const displayPrice =
                   businessType === 'clothing' && settings.sale_mode === 'wholesale'
                     ? Number(
-                        product.wholesale_price || Math.round(product.price * 0.85)
+                        product.wholesale_price ||
+                          Math.round(product.price * 0.85)
                       )
                     : Number(product.price);
 
@@ -1255,9 +1305,13 @@ export default function Pos() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#646A85] mt-1">
-                        {product.warranty && <span>ضمان: {product.warranty}</span>}
+                        {product.warranty && (
+                          <span>ضمان: {product.warranty}</span>
+                        )}
                         {product.unit && <span>الوحدة: {product.unit}</span>}
-                        {product.prepArea && <span>التحضير: {product.prepArea}</span>}
+                        {product.prepArea && (
+                          <span>التحضير: {product.prepArea}</span>
+                        )}
                         <span
                           className={`font-bold ${
                             isOutOfStock
@@ -1289,7 +1343,7 @@ export default function Pos() {
         </section>
 
         {/* Shopping Cart & Checkout */}
-        <aside className="lg:col-span-4 bg-white/95 backdrop-blur-md rounded-3xl border border-white shadow-xl shadow-indigo-950/5 p-4 sm:p-5 flex flex-col justify-between">
+        <aside className="lg:col-span-4 bg-white/95 backdrop-blur-md rounded-3xl border border-white shadow-xl shadow-indigo-950/5 p-4 sm:p-5 flex flex-col justify-between h-fit lg:sticky lg:top-4">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -1344,12 +1398,14 @@ export default function Pos() {
                   </button>
                 </div>
                 <p className="font-semibold">
-                  {lastReceipt.branchName} • {lastReceipt.total.toLocaleString()} {currency} (
+                  {lastReceipt.branchName} •{' '}
+                  {lastReceipt.total.toLocaleString()} {currency} (
                   {lastReceipt.paymentMethod})
                 </p>
                 {lastReceipt.changeDue > 0 && (
                   <p className="text-[11px] font-bold text-emerald-700">
-                    الباقي للعميل: {lastReceipt.changeDue.toLocaleString()} {currency}
+                    الباقي للعميل: {lastReceipt.changeDue.toLocaleString()}{' '}
+                    {currency}
                   </p>
                 )}
               </div>
@@ -1414,7 +1470,7 @@ export default function Pos() {
           </div>
 
           <div className="pt-3 mt-3 border-t border-slate-100 space-y-2 text-xs">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {PAYMENT_METHODS.map(({ id, label, Icon }) => {
                 const active = paymentMethod === id;
                 return (
@@ -1422,7 +1478,7 @@ export default function Pos() {
                     key={id}
                     type="button"
                     onClick={() => setPaymentMethod(id)}
-                    className={`py-2 px-1.5 rounded-xl font-extrabold flex items-center justify-center gap-1 border transition cursor-pointer ${
+                    className={`py-2 px-2 rounded-xl font-extrabold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
                       active
                         ? 'bg-[#ECE8FF] border-[#5344D6] text-[#4B3EC4]'
                         : 'bg-[#F6F7FC] border-slate-200/80 text-[#5A5E78]'
@@ -1452,7 +1508,9 @@ export default function Pos() {
             {paymentMethod === 'split' && cart.length > 0 && (
               <div className="bg-[#F6F7FC] border border-slate-200/80 rounded-xl p-2 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#5A5E78]">نقدي ({currency}):</span>
+                  <span className="font-bold text-[#5A5E78]">
+                    نقدي ({currency}):
+                  </span>
                   <input
                     type="number"
                     min="0"
@@ -1462,7 +1520,9 @@ export default function Pos() {
                   />
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#5A5E78]">بطاقة ({currency}):</span>
+                  <span className="font-bold text-[#5A5E78]">
+                    بطاقة ({currency}):
+                  </span>
                   <input
                     type="number"
                     min="0"
@@ -1473,7 +1533,8 @@ export default function Pos() {
                 </div>
                 {!isSplitValid && (
                   <p className="text-[10px] font-bold text-red-600">
-                    مجموع التقسيم ({splitSum}) يجب أن يساوي الإجمالي ({grandTotal}).
+                    مجموع التقسيم ({splitSum}) يجب أن يساوي الإجمالي (
+                    {grandTotal}).
                   </p>
                 )}
               </div>
@@ -1550,7 +1611,9 @@ export default function Pos() {
               className="w-full bg-linear-to-l from-[#4333BF] via-[#5344D6] to-[#6B5CE7] hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm py-3 px-6 rounded-2xl shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <Receipt className="w-4 h-4" />
-              <span>{isSubmitting ? 'جاري الإتمام...' : 'إتمام عملية البيع'}</span>
+              <span>
+                {isSubmitting ? 'جاري الإتمام...' : 'إتمام عملية البيع'}
+              </span>
             </button>
           </div>
         </aside>

@@ -63,7 +63,6 @@ export default function AdminPanel() {
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [showReAuthModal, setShowReAuthModal] = useState(false);
 
-  // نماذج المنتجات والمخزون
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [productForm, setProductForm] = useState({
@@ -83,12 +82,17 @@ export default function AdminPanel() {
     prep_area: '',
   });
   const [stockModalProduct, setStockModalProduct] = useState(null);
-  const [stockAdjust, setStockAdjust] = useState({ mode: 'add', quantity: '' });
+  const [stockAdjust, setStockAdjust] = useState({
+    mode: 'add',
+    quantity: '',
+  });
 
-  // نماذج الفروع
-  const [branchForm, setBranchForm] = useState({ name: '', phone: '', address: '' });
+  const [branchForm, setBranchForm] = useState({
+    name: '',
+    phone: '',
+    address: '',
+  });
 
-  // نماذج الموظفين
   const [employeeForm, setEmployeeForm] = useState({
     name: '',
     username: '',
@@ -98,7 +102,6 @@ export default function AdminPanel() {
     can_switch_branches: false,
   });
 
-  // بيانات أمان المدير (اسم المستخدم، كلمة المرور، PIN)
   const [adminUser, setAdminUser] = useState(() => authService.getUser());
   const [adminPermissions, setAdminPermissions] = useState(() =>
     authService.getPermissions()
@@ -118,14 +121,19 @@ export default function AdminPanel() {
     setFeedback({ type, text });
     if (type === 'success') {
       setTimeout(() => {
-        setFeedback((prev) => (prev.text === text ? { type: '', text: '' } : prev));
+        setFeedback((prev) =>
+          prev.text === text ? { type: '', text: '' } : prev
+        );
       }, 4000);
     }
   }, []);
 
   const handleApiError = useCallback(
     (err) => {
-      if (err?.code === 'ADMIN_GATE_REQUIRED' || err?.code === 'ADMIN_GATE_EXPIRED') {
+      if (
+        err?.code === 'ADMIN_GATE_REQUIRED' ||
+        err?.code === 'ADMIN_GATE_EXPIRED'
+      ) {
         setShowReAuthModal(true);
         return;
       }
@@ -134,7 +142,6 @@ export default function AdminPanel() {
     [notify]
   );
 
-  // 1. تحميل بيانات المتجر والفروع
   useEffect(() => {
     let cancelled = false;
 
@@ -161,7 +168,6 @@ export default function AdminPanel() {
     };
   }, [baseRefreshTick, handleApiError]);
 
-  // 2. تحميل بيانات التبويب النشط
   const currentTabKey = `${activeTab}__${selectedBranchId}__${productSearch}__${tabRefreshTick}`;
   const requiresTabFetch =
     (activeTab === 'products' && Boolean(selectedBranchId)) ||
@@ -222,7 +228,6 @@ export default function AdminPanel() {
     navigate('/pos');
   };
 
-  // --- عمليات المنتجات ---
   const openCreateProduct = () => {
     setEditingProduct(null);
     setProductForm({
@@ -278,7 +283,9 @@ export default function AdminPanel() {
         wholesale_price: productForm.wholesale_price
           ? Number(productForm.wholesale_price)
           : undefined,
-        cost_price: productForm.cost_price ? Number(productForm.cost_price) : null,
+        cost_price: productForm.cost_price
+          ? Number(productForm.cost_price)
+          : null,
         unit: productForm.unit.trim() || 'قطعة',
         is_weighted: productForm.is_weighted,
         is_featured: productForm.is_featured,
@@ -340,7 +347,6 @@ export default function AdminPanel() {
     }
   };
 
-  // --- عمليات الفروع ---
   const handleCreateBranch = async (e) => {
     e.preventDefault();
     if (!branchForm.name.trim()) return;
@@ -372,10 +378,13 @@ export default function AdminPanel() {
     }
   };
 
-  // --- عمليات الموظفين ---
   const handleCreateEmployee = async (e) => {
     e.preventDefault();
-    if (!employeeForm.name.trim() || !employeeForm.email.trim() || !employeeForm.password) {
+    if (
+      !employeeForm.name.trim() ||
+      !employeeForm.email.trim() ||
+      !employeeForm.password
+    ) {
       return;
     }
     setSubmitting(true);
@@ -408,7 +417,10 @@ export default function AdminPanel() {
   const handleToggleEmployeeActive = async (emp) => {
     try {
       await posService.updateEmployee(emp.id, { is_active: !emp.is_active });
-      notify('success', emp.is_active ? 'تم إيقاف حساب الموظف.' : 'تم تفعيل حساب الموظف.');
+      notify(
+        'success',
+        emp.is_active ? 'تم إيقاف حساب الموظف.' : 'تم تفعيل حساب الموظف.'
+      );
       setTabRefreshTick((t) => t + 1);
     } catch (err) {
       handleApiError(err);
@@ -416,7 +428,8 @@ export default function AdminPanel() {
   };
 
   const handleDeleteEmployee = async (empId) => {
-    if (!window.confirm('هل أنت متأكد من حذف حساب هذا الموظف نهائياً؟')) return;
+    if (!window.confirm('هل أنت متأكد من حذف حساب هذا الموظف نهائياً؟'))
+      return;
     try {
       await posService.deleteEmployee(empId);
       notify('success', 'تم حذف حساب الموظف.');
@@ -426,9 +439,13 @@ export default function AdminPanel() {
     }
   };
 
-  // --- استرجاع فاتورة ---
   const handleRefundOrder = async (orderId) => {
-    if (!window.confirm('سيتم إلغاء الفاتورة وإعادة الأصناف لمخزون الفرع. متابعة؟')) return;
+    if (
+      !window.confirm(
+        'سيتم إلغاء الفاتورة وإعادة الأصناف لمخزون الفرع. متابعة؟'
+      )
+    )
+      return;
     try {
       await posService.cancelOrder(orderId);
       notify('success', 'تم استرجاع الفاتورة وإعادة الكميات للمخزون.');
@@ -438,7 +455,6 @@ export default function AdminPanel() {
     }
   };
 
-  // --- تحديث اسم المستخدم وكلمة المرور للمدير ---
   const handleUpdateCredentials = async (e) => {
     e.preventDefault();
     const trimmedUsername = credentialsForm.username.trim();
@@ -447,7 +463,10 @@ export default function AdminPanel() {
     const hasPasswordChange = Boolean(credentialsForm.new_password);
 
     if (!hasUsernameChange && !hasPasswordChange) {
-      notify('error', 'يرجى تعديل اسم المستخدم أو إدخال كلمة مرور جديدة.');
+      notify(
+        'error',
+        'يرجى تعديل اسم المستخدم أو إدخال كلمة مرور جديدة.'
+      );
       return;
     }
 
@@ -465,7 +484,8 @@ export default function AdminPanel() {
         return;
       }
       if (
-        credentialsForm.new_password !== credentialsForm.new_password_confirmation
+        credentialsForm.new_password !==
+        credentialsForm.new_password_confirmation
       ) {
         notify('error', 'تأكيد كلمة المرور غير متطابق.');
         return;
@@ -502,7 +522,6 @@ export default function AdminPanel() {
     }
   };
 
-  // --- تحديث PIN ---
   const handleUpdatePin = async (e) => {
     e.preventDefault();
     if (!/^\d{4,6}$/.test(newPin)) {
@@ -516,7 +535,10 @@ export default function AdminPanel() {
         setAdminPermissions(res.permissions);
       }
       setNewPin('');
-      notify('success', 'تم حفظ رمز الدخول السريع (PIN) للإدارة بنجاح.');
+      notify(
+        'success',
+        'تم حفظ رمز الدخول السريع (PIN) للإدارة بنجاح.'
+      );
     } catch (err) {
       handleApiError(err);
     } finally {
@@ -525,7 +547,9 @@ export default function AdminPanel() {
   };
 
   const activeBranchName = useMemo(
-    () => branches.find((b) => String(b.id) === String(selectedBranchId))?.name || '',
+    () =>
+      branches.find((b) => String(b.id) === String(selectedBranchId))?.name ||
+      '',
     [branches, selectedBranchId]
   );
 
@@ -535,62 +559,63 @@ export default function AdminPanel() {
       className="min-h-screen w-full bg-linear-to-br from-[#EAEFFA] via-[#F4F6FC] to-[#E3E8FA] flex flex-col"
     >
       {/* Header */}
-      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div dir="ltr">
+      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div dir="ltr" className="shrink-0 mt-0.5">
             <BrandLogo variant="dark" />
           </div>
-          <span className="h-6 w-px bg-slate-200 hidden sm:block" />
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-extrabold text-[#1A1D38]">
+          <span className="h-7 w-px bg-slate-200 hidden sm:block shrink-0 mt-0.5" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-base sm:text-lg font-extrabold text-[#1A1D38] leading-snug">
                 لوحة الإدارة — {storeData?.name || 'المتجر'}
               </h1>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 inline-flex items-center gap-1">
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 inline-flex items-center gap-1 shrink-0">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>جلسة مدير مؤمّنة</span>
               </span>
             </div>
-            <p className="text-[11px] text-[#646A85] mt-0.5">
+            <p className="text-[11px] sm:text-xs text-[#646A85] mt-1 leading-relaxed">
               إدارة المنتجات والمخزون، الفروع، صلاحيات الكاشير، والفواتير
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => navigate('/setup-store')}
-            className="px-3 py-2 rounded-xl bg-[#F5F3FF] hover:bg-[#ECE8FF] text-[#4B3EC4] text-xs font-extrabold inline-flex items-center gap-1.5 border border-indigo-200/70 transition cursor-pointer"
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            <span>إعدادات النشاط</span>
-          </button>
-
+        {/* ترتيب الأزرار على الموبايل والكمبيوتر */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <button
             type="button"
             onClick={() => navigate('/pos')}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-[#1A1D38] text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer"
+            className="col-span-2 sm:col-span-1 justify-center px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-[#1A1D38] text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer"
           >
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 shrink-0" />
             <span>العودة للكاشير</span>
           </button>
 
           <button
             type="button"
-            onClick={handleLockAndExit}
-            className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer"
+            onClick={() => navigate('/setup-store')}
+            className="justify-center px-3 py-2.5 rounded-xl bg-[#F5F3FF] hover:bg-[#ECE8FF] text-[#4B3EC4] text-xs font-extrabold inline-flex items-center gap-1.5 border border-indigo-200/70 transition cursor-pointer"
           >
-            <Lock className="w-3.5 h-3.5" />
+            <SlidersHorizontal className="w-4 h-4 shrink-0" />
+            <span>إعدادات النشاط</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLockAndExit}
+            className="justify-center px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <Lock className="w-3.5 h-3.5 shrink-0" />
             <span>قفل الإدارة</span>
           </button>
         </div>
       </header>
 
-      <main className="flex-1 max-w-340 w-full mx-auto p-4 sm:p-6 space-y-4">
+      <main className="flex-1 max-w-340 w-full mx-auto p-3.5 sm:p-6 space-y-4">
         {/* شريط التبويبات واختيار الفرع */}
-        <div className="bg-white/95 rounded-2xl border border-white shadow-sm p-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="bg-white/95 rounded-2xl border border-white shadow-sm p-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
             {TABS.map(({ id, label, Icon }) => {
               const active = activeTab === id;
               return (
@@ -598,36 +623,39 @@ export default function AdminPanel() {
                   key={id}
                   type="button"
                   onClick={() => setActiveTab(id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition cursor-pointer ${
                     active
                       ? 'bg-[#4B3EC4] text-white shadow-xs'
                       : 'text-[#5A5E78] hover:bg-slate-100'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4 shrink-0" />
                   <span>{label}</span>
                 </button>
               );
             })}
           </div>
 
-          {(activeTab === 'products' || activeTab === 'orders') && branches.length > 0 && (
-            <label className="flex items-center gap-2 bg-[#F6F7FC] border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
-              <Building2 className="w-4 h-4 text-[#5344D6]" />
-              <span className="font-bold text-[#646A85]">الفرع:</span>
-              <select
-                value={selectedBranchId}
-                onChange={(e) => setSelectedBranchId(e.target.value)}
-                className="bg-transparent font-extrabold text-[#1A1D38] outline-none cursor-pointer"
-              >
-                {branches.map((br) => (
-                  <option key={br.id} value={br.id}>
-                    {br.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          {(activeTab === 'products' || activeTab === 'orders') &&
+            branches.length > 0 && (
+              <label className="flex items-center justify-between sm:justify-start gap-2 bg-[#F6F7FC] border border-slate-200 rounded-xl px-3 py-2 text-xs w-full lg:w-auto shrink-0">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[#646A85]">
+                  <Building2 className="w-4 h-4 text-[#5344D6]" />
+                  <span>الفرع:</span>
+                </span>
+                <select
+                  value={selectedBranchId}
+                  onChange={(e) => setSelectedBranchId(e.target.value)}
+                  className="bg-transparent font-extrabold text-[#1A1D38] outline-none cursor-pointer"
+                >
+                  {branches.map((br) => (
+                    <option key={br.id} value={br.id}>
+                      {br.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
         </div>
 
         {/* رسائل التنبيه */}
@@ -650,10 +678,10 @@ export default function AdminPanel() {
 
         {/* 1. تبويب المنتجات والمخزون */}
         {activeTab === 'products' && (
-          <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2 bg-[#F6F7FC] border border-slate-200 rounded-xl px-3 py-2 w-full sm:w-72">
-                <Search className="w-4 h-4 text-[#5344D6]" />
+                <Search className="w-4 h-4 text-[#5344D6] shrink-0" />
                 <input
                   type="text"
                   value={productSearch}
@@ -666,7 +694,7 @@ export default function AdminPanel() {
               <button
                 type="button"
                 onClick={openCreateProduct}
-                className="px-4 py-2.5 rounded-xl bg-linear-to-l from-[#4333BF] via-[#5344D6] to-[#6B5CE7] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-indigo-500/20 cursor-pointer"
+                className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-linear-to-l from-[#4333BF] via-[#5344D6] to-[#6B5CE7] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-indigo-500/20 cursor-pointer shrink-0"
               >
                 <Plus className="w-4 h-4" />
                 <span>إضافة منتج جديد</span>
@@ -679,7 +707,9 @@ export default function AdminPanel() {
                 className="bg-[#F6F7FC] border border-indigo-200/80 rounded-2xl p-4 space-y-3"
               >
                 <h3 className="text-sm font-extrabold text-[#1A1D38]">
-                  {editingProduct ? `تعديل: ${editingProduct.name}` : 'إضافة منتج جديد'}
+                  {editingProduct
+                    ? `تعديل: ${editingProduct.name}`
+                    : 'إضافة منتج جديد'}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                   <input
@@ -687,7 +717,9 @@ export default function AdminPanel() {
                     type="text"
                     placeholder="اسم المنتج *"
                     value={productForm.name}
-                    onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, name: e.target.value })
+                    }
                     className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
                   />
                   <input
@@ -695,7 +727,10 @@ export default function AdminPanel() {
                     placeholder="الباركود (اختياري)"
                     value={productForm.barcode}
                     onChange={(e) =>
-                      setProductForm({ ...productForm, barcode: e.target.value })
+                      setProductForm({
+                        ...productForm,
+                        barcode: e.target.value,
+                      })
                     }
                     className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
                   />
@@ -704,7 +739,10 @@ export default function AdminPanel() {
                     placeholder="التصنيف"
                     value={productForm.category}
                     onChange={(e) =>
-                      setProductForm({ ...productForm, category: e.target.value })
+                      setProductForm({
+                        ...productForm,
+                        category: e.target.value,
+                      })
                     }
                     className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
                   />
@@ -715,7 +753,9 @@ export default function AdminPanel() {
                     min="0"
                     placeholder={`سعر البيع (${currency}) *`}
                     value={productForm.price}
-                    onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, price: e.target.value })
+                    }
                     className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
                   />
                   {!editingProduct && (
@@ -726,7 +766,10 @@ export default function AdminPanel() {
                       placeholder={`الرصيد الافتتاحي في ${activeBranchName}`}
                       value={productForm.initial_stock}
                       onChange={(e) =>
-                        setProductForm({ ...productForm, initial_stock: e.target.value })
+                        setProductForm({
+                          ...productForm,
+                          initial_stock: e.target.value,
+                        })
                       }
                       className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
                     />
@@ -735,7 +778,9 @@ export default function AdminPanel() {
                     type="text"
                     placeholder="الوحدة (قطعة / كيلو)"
                     value={productForm.unit}
-                    onChange={(e) => setProductForm({ ...productForm, unit: e.target.value })}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, unit: e.target.value })
+                    }
                     className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
                   />
                   {businessType === 'electronics' && (
@@ -744,7 +789,10 @@ export default function AdminPanel() {
                       placeholder="مدة الضمان (مثال: 12 شهر)"
                       value={productForm.warranty_period}
                       onChange={(e) =>
-                        setProductForm({ ...productForm, warranty_period: e.target.value })
+                        setProductForm({
+                          ...productForm,
+                          warranty_period: e.target.value,
+                        })
                       }
                       className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
                     />
@@ -755,21 +803,27 @@ export default function AdminPanel() {
                       placeholder="منطقة التحضير (البار / المطبخ)"
                       value={productForm.prep_area}
                       onChange={(e) =>
-                        setProductForm({ ...productForm, prep_area: e.target.value })
+                        setProductForm({
+                          ...productForm,
+                          prep_area: e.target.value,
+                        })
                       }
                       className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
                     />
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                   <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-[#5A5E78]">
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={productForm.is_featured}
                         onChange={(e) =>
-                          setProductForm({ ...productForm, is_featured: e.target.checked })
+                          setProductForm({
+                            ...productForm,
+                            is_featured: e.target.checked,
+                          })
                         }
                       />
                       <span>الأكثر مبيعاً</span>
@@ -779,7 +833,10 @@ export default function AdminPanel() {
                         type="checkbox"
                         checked={productForm.has_offer}
                         onChange={(e) =>
-                          setProductForm({ ...productForm, has_offer: e.target.checked })
+                          setProductForm({
+                            ...productForm,
+                            has_offer: e.target.checked,
+                          })
                         }
                       />
                       <span>ضمن العروض</span>
@@ -790,7 +847,10 @@ export default function AdminPanel() {
                           type="checkbox"
                           checked={productForm.is_weighted}
                           onChange={(e) =>
-                            setProductForm({ ...productForm, is_weighted: e.target.checked })
+                            setProductForm({
+                              ...productForm,
+                              is_weighted: e.target.checked,
+                            })
                           }
                         />
                         <span>صنف وزني (كيلو)</span>
@@ -798,7 +858,7 @@ export default function AdminPanel() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setShowProductForm(false)}
@@ -818,15 +878,14 @@ export default function AdminPanel() {
               </form>
             )}
 
-            {/* نافذة تعديل رصيد المخزون */}
             {stockModalProduct && (
               <form
                 onSubmit={handleSaveStockAdjust}
-                className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
+                className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
               >
                 <div className="font-extrabold text-[#1A1D38]">
-                  تعديل رصيد &quot;{stockModalProduct.name}&quot; في {activeBranchName} (الحالي:{' '}
-                  {stockModalProduct.stock})
+                  تعديل رصيد &quot;{stockModalProduct.name}&quot; في{' '}
+                  {activeBranchName} (الحالي: {stockModalProduct.stock})
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <select
@@ -848,9 +907,12 @@ export default function AdminPanel() {
                     placeholder="الكمية"
                     value={stockAdjust.quantity}
                     onChange={(e) =>
-                      setStockAdjust({ ...stockAdjust, quantity: e.target.value })
+                      setStockAdjust({
+                        ...stockAdjust,
+                        quantity: e.target.value,
+                      })
                     }
-                    className="w-28 bg-white border border-slate-200 rounded-xl px-3 py-1.5 font-bold outline-none"
+                    className="w-24 bg-white border border-slate-200 rounded-xl px-3 py-1.5 font-bold outline-none"
                   />
                   <button
                     type="submit"
@@ -870,11 +932,11 @@ export default function AdminPanel() {
               </form>
             )}
 
-            {/* جدول المنتجات */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
+            {/* جدول المنتجات بتمرير أفقي واضح */}
+            <div className="overflow-x-auto rounded-2xl border border-slate-100">
+              <table className="w-full min-w-[640px] text-right text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-[#646A85]">
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-[#646A85]">
                     <th className="py-2.5 px-3">المنتج</th>
                     <th className="py-2.5 px-3">التصنيف</th>
                     <th className="py-2.5 px-3">الباركود</th>
@@ -886,31 +948,39 @@ export default function AdminPanel() {
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-[#4B3EC4] font-bold">
+                      <td
+                        colSpan={6}
+                        className="py-8 text-center text-[#4B3EC4] font-bold"
+                      >
                         <Loader2 className="w-4 h-4 animate-spin inline ml-1.5" />
                         جاري التحميل...
                       </td>
                     </tr>
                   ) : products.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-400 font-bold">
+                      <td
+                        colSpan={6}
+                        className="py-8 text-center text-slate-400 font-bold"
+                      >
                         لا توجد منتجات مسجلة.
                       </td>
                     </tr>
                   ) : (
                     products.map((prod) => (
                       <tr key={prod.id} className="hover:bg-slate-50/80">
-                        <td className="py-2.5 px-3 font-extrabold text-[#1A1D38]">
+                        <td className="py-2.5 px-3 font-extrabold text-[#1A1D38] whitespace-nowrap">
                           {prod.name}
                         </td>
-                        <td className="py-2.5 px-3 text-[#646A85]">{prod.category}</td>
-                        <td className="py-2.5 px-3 font-mono text-[11px]">
+                        <td className="py-2.5 px-3 text-[#646A85] whitespace-nowrap">
+                          {prod.category}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] whitespace-nowrap">
                           {prod.barcode || '—'}
                         </td>
-                        <td className="py-2.5 px-3 font-extrabold text-[#4B3EC4]">
+                        <td className="py-2.5 px-3 font-extrabold text-[#4B3EC4] whitespace-nowrap">
                           {Number(prod.price).toLocaleString()} {currency}
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-2.5 px-3 whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => setStockModalProduct(prod)}
@@ -919,7 +989,7 @@ export default function AdminPanel() {
                             {prod.stock} {prod.unit} (تعديل)
                           </button>
                         </td>
-                        <td className="py-2.5 px-3 text-left space-x-1 space-x-reverse">
+                        <td className="py-2.5 px-3 text-left space-x-1 space-x-reverse whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => openEditProduct(prod)}
@@ -948,37 +1018,43 @@ export default function AdminPanel() {
 
         {/* 2. تبويب الفروع */}
         {activeTab === 'branches' && (
-          <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-5 space-y-5">
+          <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5 space-y-5">
             <form
               onSubmit={handleCreateBranch}
-              className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-[#F6F7FC] p-4 rounded-2xl border border-slate-200/80 text-xs"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-[#F6F7FC] p-4 rounded-2xl border border-slate-200/80 text-xs"
             >
               <input
                 required
                 type="text"
                 placeholder="اسم الفرع الجديد *"
                 value={branchForm.name}
-                onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
+                onChange={(e) =>
+                  setBranchForm({ ...branchForm, name: e.target.value })
+                }
+                className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 font-bold outline-none"
               />
               <input
                 type="text"
                 placeholder="رقم الهاتف"
                 value={branchForm.phone}
-                onChange={(e) => setBranchForm({ ...branchForm, phone: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
+                onChange={(e) =>
+                  setBranchForm({ ...branchForm, phone: e.target.value })
+                }
+                className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 font-bold outline-none"
               />
               <input
                 type="text"
                 placeholder="العنوان"
                 value={branchForm.address}
-                onChange={(e) => setBranchForm({ ...branchForm, address: e.target.value })}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
+                onChange={(e) =>
+                  setBranchForm({ ...branchForm, address: e.target.value })
+                }
+                className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 font-bold outline-none"
               />
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-xl bg-[#4B3EC4] text-white font-extrabold py-2 px-4 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="rounded-xl bg-[#4B3EC4] text-white font-extrabold py-2.5 px-4 inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>إضافة فرع</span>
@@ -993,15 +1069,21 @@ export default function AdminPanel() {
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-extrabold text-[#1A1D38]">{br.name}</h3>
+                      <h3 className="text-sm font-extrabold text-[#1A1D38]">
+                        {br.name}
+                      </h3>
                       {br.is_main && (
                         <span className="text-[10px] font-extrabold bg-[#ECE8FF] text-[#4B3EC4] px-2 py-0.5 rounded-full">
                           رئيسي
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[#646A85]">{br.address || 'بدون عنوان'}</p>
-                    <p className="text-[11px] text-[#646A85]">{br.phone || ''}</p>
+                    <p className="text-xs text-[#646A85]">
+                      {br.address || 'بدون عنوان'}
+                    </p>
+                    <p className="text-[11px] text-[#646A85]">
+                      {br.phone || ''}
+                    </p>
                   </div>
 
                   {!br.is_main && (
@@ -1021,7 +1103,7 @@ export default function AdminPanel() {
 
         {/* 3. تبويب موظفي الكاشير */}
         {activeTab === 'employees' && (
-          <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-5 space-y-5">
+          <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5 space-y-5">
             <form
               onSubmit={handleCreateEmployee}
               className="bg-[#F6F7FC] p-4 rounded-2xl border border-slate-200/80 space-y-3 text-xs"
@@ -1045,7 +1127,10 @@ export default function AdminPanel() {
                   placeholder="اسم المستخدم (اختياري)"
                   value={employeeForm.username}
                   onChange={(e) =>
-                    setEmployeeForm({ ...employeeForm, username: e.target.value })
+                    setEmployeeForm({
+                      ...employeeForm,
+                      username: e.target.value,
+                    })
                   }
                   className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
                 />
@@ -1066,7 +1151,10 @@ export default function AdminPanel() {
                   placeholder="كلمة المرور (6 أحرف+) *"
                   value={employeeForm.password}
                   onChange={(e) =>
-                    setEmployeeForm({ ...employeeForm, password: e.target.value })
+                    setEmployeeForm({
+                      ...employeeForm,
+                      password: e.target.value,
+                    })
                   }
                   className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none"
                 />
@@ -1074,7 +1162,10 @@ export default function AdminPanel() {
                   required
                   value={employeeForm.branch_id}
                   onChange={(e) =>
-                    setEmployeeForm({ ...employeeForm, branch_id: e.target.value })
+                    setEmployeeForm({
+                      ...employeeForm,
+                      branch_id: e.target.value,
+                    })
                   }
                   className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-extrabold outline-none"
                 >
@@ -1086,7 +1177,7 @@ export default function AdminPanel() {
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-2 font-bold text-[#5A5E78] cursor-pointer">
                   <input
                     type="checkbox"
@@ -1104,7 +1195,7 @@ export default function AdminPanel() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 rounded-xl bg-[#4B3EC4] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-[#4B3EC4] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>إضافة كاشير</span>
@@ -1112,10 +1203,10 @@ export default function AdminPanel() {
               </div>
             </form>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
+            <div className="overflow-x-auto rounded-2xl border border-slate-100">
+              <table className="w-full min-w-[580px] text-right text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-[#646A85]">
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-[#646A85]">
                     <th className="py-2.5 px-3">الاسم</th>
                     <th className="py-2.5 px-3">البريد / اسم المستخدم</th>
                     <th className="py-2.5 px-3">الفرع المعين</th>
@@ -1126,23 +1217,26 @@ export default function AdminPanel() {
                 <tbody className="divide-y divide-slate-100">
                   {employees.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400 font-bold">
+                      <td
+                        colSpan={5}
+                        className="py-8 text-center text-slate-400 font-bold"
+                      >
                         لا يوجد موظفو كاشير مسجلون بعد.
                       </td>
                     </tr>
                   ) : (
                     employees.map((emp) => (
                       <tr key={emp.id} className="hover:bg-slate-50/80">
-                        <td className="py-2.5 px-3 font-extrabold text-[#1A1D38]">
+                        <td className="py-2.5 px-3 font-extrabold text-[#1A1D38] whitespace-nowrap">
                           {emp.name}
                         </td>
-                        <td className="py-2.5 px-3 text-[#646A85]">
+                        <td className="py-2.5 px-3 text-[#646A85] whitespace-nowrap">
                           {emp.email} {emp.username ? `(${emp.username})` : ''}
                         </td>
-                        <td className="py-2.5 px-3 font-bold text-[#4B3EC4]">
+                        <td className="py-2.5 px-3 font-bold text-[#4B3EC4] whitespace-nowrap">
                           {emp.branch_name || '—'}
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-2.5 px-3 whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => handleToggleEmployeeActive(emp)}
@@ -1155,7 +1249,7 @@ export default function AdminPanel() {
                             {emp.is_active ? 'نشط' : 'موقوف'}
                           </button>
                         </td>
-                        <td className="py-2.5 px-3 text-left">
+                        <td className="py-2.5 px-3 text-left whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => handleDeleteEmployee(emp.id)}
@@ -1175,11 +1269,11 @@ export default function AdminPanel() {
 
         {/* 4. تبويب الفواتير والاسترجاع */}
         {activeTab === 'orders' && (
-          <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-5">
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs">
+          <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5">
+            <div className="overflow-x-auto rounded-2xl border border-slate-100">
+              <table className="w-full min-w-[620px] text-right text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-[#646A85]">
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-[#646A85]">
                     <th className="py-2.5 px-3">رقم الفاتورة</th>
                     <th className="py-2.5 px-3">الفرع</th>
                     <th className="py-2.5 px-3">الكاشير</th>
@@ -1191,26 +1285,29 @@ export default function AdminPanel() {
                 <tbody className="divide-y divide-slate-100">
                   {orders.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-400 font-bold">
+                      <td
+                        colSpan={6}
+                        className="py-8 text-center text-slate-400 font-bold"
+                      >
                         لا توجد فواتير مسجلة لهذا الفرع بعد.
                       </td>
                     </tr>
                   ) : (
                     orders.map((ord) => (
                       <tr key={ord.id} className="hover:bg-slate-50/80">
-                        <td className="py-2.5 px-3 font-extrabold text-[#1A1D38]">
+                        <td className="py-2.5 px-3 font-extrabold text-[#1A1D38] whitespace-nowrap">
                           {ord.invoice_number}
                         </td>
-                        <td className="py-2.5 px-3 text-[#646A85]">
+                        <td className="py-2.5 px-3 text-[#646A85] whitespace-nowrap">
                           {ord.branch?.name || activeBranchName}
                         </td>
-                        <td className="py-2.5 px-3 text-[#646A85]">
+                        <td className="py-2.5 px-3 text-[#646A85] whitespace-nowrap">
                           {ord.cashier?.name || '—'}
                         </td>
-                        <td className="py-2.5 px-3 font-extrabold text-[#4B3EC4]">
+                        <td className="py-2.5 px-3 font-extrabold text-[#4B3EC4] whitespace-nowrap">
                           {Number(ord.total).toLocaleString()} {currency}
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-2.5 px-3 whitespace-nowrap">
                           <span
                             className={`px-2.5 py-0.5 rounded-full font-extrabold ${
                               ord.status === 'completed'
@@ -1227,7 +1324,7 @@ export default function AdminPanel() {
                                 : 'معلقة'}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-left">
+                        <td className="py-2.5 px-3 text-left whitespace-nowrap">
                           {ord.status === 'completed' && (
                             <button
                               type="button"
@@ -1248,11 +1345,10 @@ export default function AdminPanel() {
           </section>
         )}
 
-        {/* 5. تبويب أمان الإدارة (بيانات الدخول + رمز PIN) */}
+        {/* 5. تبويب أمان الإدارة */}
         {activeTab === 'security' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {/* بطاقة تعديل اسم المستخدم وكلمة المرور */}
-            <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-6 space-y-4">
+            <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-5 sm:p-6 space-y-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-[#ECE8FF] text-[#4B3EC4] flex items-center justify-center shrink-0">
                   <UserCog className="w-5 h-5" />
@@ -1268,21 +1364,34 @@ export default function AdminPanel() {
               </div>
 
               <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 p-3.5 text-xs space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[#646A85] font-bold">البريد الإلكتروني:</span>
-                  <span className="font-extrabold text-[#1A1D38]" dir="ltr">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#646A85] font-bold">
+                    البريد الإلكتروني:
+                  </span>
+                  <span
+                    className="font-extrabold text-[#1A1D38] truncate"
+                    dir="ltr"
+                  >
                     {adminUser?.email || '—'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[#646A85] font-bold">اسم المستخدم الحالي:</span>
-                  <span className="font-extrabold text-[#4B3EC4]" dir="ltr">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#646A85] font-bold">
+                    اسم المستخدم الحالي:
+                  </span>
+                  <span
+                    className="font-extrabold text-[#4B3EC4] truncate"
+                    dir="ltr"
+                  >
                     {adminUser?.username || 'غير محدد'}
                   </span>
                 </div>
               </div>
 
-              <form onSubmit={handleUpdateCredentials} className="space-y-3 text-xs">
+              <form
+                onSubmit={handleUpdateCredentials}
+                className="space-y-3 text-xs"
+              >
                 <div className="space-y-1">
                   <label className="block font-extrabold text-[#1A1D38]">
                     اسم المستخدم (Username)
@@ -1358,13 +1467,14 @@ export default function AdminPanel() {
                   disabled={submitting}
                   className="w-full py-2.5 rounded-xl bg-linear-to-l from-[#4333BF] via-[#5344D6] to-[#6B5CE7] text-white text-xs font-extrabold cursor-pointer"
                 >
-                  {submitting ? 'جاري الحفظ...' : 'حفظ اسم المستخدم وكلمة المرور'}
+                  {submitting
+                    ? 'جاري الحفظ...'
+                    : 'حفظ اسم المستخدم وكلمة المرور'}
                 </button>
               </form>
             </section>
 
-            {/* بطاقة رمز الدخول السريع PIN */}
-            <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-6 space-y-4 h-fit">
+            <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-5 sm:p-6 space-y-4 h-fit">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-[#ECE8FF] text-[#4B3EC4] flex items-center justify-center shrink-0">
@@ -1375,7 +1485,8 @@ export default function AdminPanel() {
                       رمز الدخول السريع للإدارة (PIN)
                     </h2>
                     <p className="text-xs text-[#646A85]">
-                      يُستخدم لفتح لوحة الإدارة بسرعة من شاشة الكاشير دون كتابة البريد وكلمة المرور.
+                      يُستخدم لفتح لوحة الإدارة بسرعة من شاشة الكاشير دون
+                      كتابة البريد وكلمة المرور.
                     </p>
                   </div>
                 </div>
@@ -1397,7 +1508,9 @@ export default function AdminPanel() {
                   inputMode="numeric"
                   maxLength={6}
                   value={newPin}
-                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) =>
+                    setNewPin(e.target.value.replace(/\D/g, ''))
+                  }
                   placeholder="أدخل 4 إلى 6 أرقام"
                   className="w-full bg-[#F6F7FC] border border-slate-200 focus:border-[#5344D6] focus:bg-white rounded-xl px-4 py-3 text-center tracking-[0.5em] text-base font-extrabold outline-none transition"
                 />
@@ -1414,7 +1527,6 @@ export default function AdminPanel() {
         )}
       </main>
 
-      {/* إعادة التحقق تلقائياً إذا انتهت الـ 30 دقيقة أثناء العمل */}
       <AdminGateModal
         isOpen={showReAuthModal}
         targetLabel="متابعة العمل في لوحة الإدارة"
