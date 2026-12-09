@@ -268,7 +268,7 @@ export default function Dashboard() {
               <p className="text-[10px] sm:text-[11px] font-semibold text-[#646A85]">
                 مرحباً بك
               </p>
-              <p className="text-xs sm:text-sm font-extrabold text-[#1A1D38] truncate max-w-[120px] sm:max-w-none">
+              <p className="text-xs sm:text-sm font-extrabold text-[#1A1D38] truncate max-w-30 sm:max-w-none">
                 {storedUser?.name || 'أحمد محمد'}
               </p>
             </div>

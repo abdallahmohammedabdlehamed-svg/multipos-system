@@ -897,7 +897,7 @@ export default function Pos() {
                 disabled={!canSwitchBusiness || businesses.length <= 1}
                 value={activeBusinessId}
                 onChange={(e) => requestSwitch('business', e.target.value)}
-                className="bg-transparent font-extrabold text-[#1A1D38] outline-none disabled:opacity-70 cursor-pointer truncate max-w-[190px] sm:max-w-none"
+                className="bg-transparent font-extrabold text-[#1A1D38] outline-none disabled:opacity-70 cursor-pointer truncate max-w-47.5 sm:max-w-none"
               >
                 {businesses.map((biz) => (
                   <option key={biz.id} value={biz.id}>
@@ -916,7 +916,7 @@ export default function Pos() {
                 disabled={!canSwitchBranch || branches.length <= 1}
                 value={activeBranchId}
                 onChange={(e) => requestSwitch('branch', e.target.value)}
-                className="bg-transparent font-extrabold text-[#1A1D38] outline-none disabled:opacity-70 cursor-pointer truncate max-w-[190px] sm:max-w-none"
+                className="bg-transparent font-extrabold text-[#1A1D38] outline-none disabled:opacity-70 cursor-pointer truncate max-w-47.5 sm:max-w-none"
               >
                 {branches.map((br) => (
                   <option key={br.id} value={br.id}>

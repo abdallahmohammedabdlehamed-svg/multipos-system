@@ -934,7 +934,7 @@ export default function AdminPanel() {
 
             {/* جدول المنتجات بتمرير أفقي واضح */}
             <div className="overflow-x-auto rounded-2xl border border-slate-100">
-              <table className="w-full min-w-[640px] text-right text-xs">
+              <table className="w-full min-w-160 text-right text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/70 text-[#646A85]">
                     <th className="py-2.5 px-3">المنتج</th>
@@ -1204,7 +1204,7 @@ export default function AdminPanel() {
             </form>
 
             <div className="overflow-x-auto rounded-2xl border border-slate-100">
-              <table className="w-full min-w-[580px] text-right text-xs">
+              <table className="w-full min-w-145 text-right text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/70 text-[#646A85]">
                     <th className="py-2.5 px-3">الاسم</th>
@@ -1271,7 +1271,7 @@ export default function AdminPanel() {
         {activeTab === 'orders' && (
           <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5">
             <div className="overflow-x-auto rounded-2xl border border-slate-100">
-              <table className="w-full min-w-[620px] text-right text-xs">
+              <table className="w-full min-w-155 text-right text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/70 text-[#646A85]">
                     <th className="py-2.5 px-3">رقم الفاتورة</th>
