@@ -125,7 +125,7 @@ class StoreController extends Controller
 
         return response()->json([
             'status' => true,
-            'message' => 'تم حفظ إعدادات النشاط وتجهيز الفروع والمنتجات بنجاح.',
+            'message' => 'تم حفظ إعدادات النشاط وتجهيز الفروع بنجاح.',
             'store' => $store->fresh(),
             'branches' => $store->branches()->get(),
         ]);
