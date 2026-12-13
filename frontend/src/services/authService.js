@@ -1,6 +1,10 @@
-const BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
-const API_URL = `${BASE_URL}/api/auth`;
-const ADMIN_API_URL = `${BASE_URL}/api/admin`;
+import {
+  apiRequest,
+  clearAdminSessionStorage,
+  clearAllSessionStorage,
+  getStoredToken,
+  getValidAdminToken,
+} from './apiClient';
 
 function buildDefaultPermissions(user) {
   const isOwner = (user?.role || 'owner') === 'owner';
@@ -16,13 +20,14 @@ function buildDefaultPermissions(user) {
   };
 }
 
+function getActiveStorage() {
+  if (localStorage.getItem('multipos_token')) return localStorage;
+  if (sessionStorage.getItem('multipos_token')) return sessionStorage;
+  return localStorage;
+}
+
 function saveAuthSession(token, user, remember = true, permissions = null) {
-  localStorage.removeItem('multipos_token');
-  localStorage.removeItem('multipos_user');
-  localStorage.removeItem('multipos_permissions');
-  sessionStorage.removeItem('multipos_token');
-  sessionStorage.removeItem('multipos_user');
-  sessionStorage.removeItem('multipos_permissions');
+  clearAllSessionStorage();
 
   const storage = remember ? localStorage : sessionStorage;
   const resolvedPermissions = permissions || buildDefaultPermissions(user);
@@ -32,43 +37,16 @@ function saveAuthSession(token, user, remember = true, permissions = null) {
   storage.setItem('multipos_permissions', JSON.stringify(resolvedPermissions));
 }
 
-async function request(endpoint, options = {}) {
-  const token =
-    localStorage.getItem('multipos_token') ||
-    sessionStorage.getItem('multipos_token');
-  const activeStoreId = localStorage.getItem('multipos_active_store_id');
-  const adminToken = sessionStorage.getItem('multipos_admin_token');
-
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(activeStoreId ? { 'X-Store-Id': activeStoreId } : {}),
-      ...(adminToken ? { 'X-Admin-Token': adminToken } : {}),
-      ...options.headers,
-    },
-  });
-
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    const firstValidationError = data.errors
-      ? Object.values(data.errors)[0][0]
-      : null;
-    throw new Error(firstValidationError || data.message || 'حدث خطأ غير متوقع.');
-  }
-
-  return data;
-}
-
 export const authService = {
   async register({ name, email, password }) {
-    const data = await request('/register', {
-      method: 'POST',
-      body: JSON.stringify({ name, email, password }),
-    });
+    const data = await apiRequest(
+      '/auth/register',
+      {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password }),
+      },
+      { skipAuthRedirect: true }
+    );
 
     if (data.token) {
       saveAuthSession(data.token, data.user, true, data.permissions);
@@ -78,10 +56,14 @@ export const authService = {
   },
 
   async login({ email, password, remember = true }) {
-    const data = await request('/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
+    const data = await apiRequest(
+      '/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      },
+      { skipAuthRedirect: true }
+    );
 
     if (data.token) {
       saveAuthSession(data.token, data.user, remember, data.permissions);
@@ -91,10 +73,9 @@ export const authService = {
   },
 
   async fetchMe() {
-    const data = await request('/me', { method: 'GET' });
+    const data = await apiRequest('/auth/me', { method: 'GET' });
     if (data.user) {
-      const remember = Boolean(localStorage.getItem('multipos_token'));
-      const storage = remember ? localStorage : sessionStorage;
+      const storage = getActiveStorage();
       storage.setItem('multipos_user', JSON.stringify(data.user));
       if (data.permissions) {
         storage.setItem('multipos_permissions', JSON.stringify(data.permissions));
@@ -105,29 +86,22 @@ export const authService = {
 
   async logout() {
     try {
-      await request('/logout', { method: 'POST' });
+      if (getStoredToken()) {
+        await apiRequest(
+          '/auth/logout',
+          { method: 'POST' },
+          { skipAuthRedirect: true }
+        );
+      }
+    } catch {
+      // نتجاهل أخطاء الشبكة أثناء الخروج لضمان مسح الجلسة محلياً
     } finally {
-      localStorage.removeItem('multipos_token');
-      localStorage.removeItem('multipos_user');
-      localStorage.removeItem('multipos_permissions');
-      localStorage.removeItem('multipos_store');
-      localStorage.removeItem('multipos_stores');
-      localStorage.removeItem('multipos_selected_business');
-      localStorage.removeItem('multipos_active_store_id');
-      localStorage.removeItem('multipos_active_branch_id');
-      sessionStorage.removeItem('multipos_token');
-      sessionStorage.removeItem('multipos_user');
-      sessionStorage.removeItem('multipos_permissions');
-      sessionStorage.removeItem('multipos_admin_token');
-      sessionStorage.removeItem('multipos_admin_expires_at');
+      clearAllSessionStorage();
     }
   },
 
   getToken() {
-    return (
-      localStorage.getItem('multipos_token') ||
-      sessionStorage.getItem('multipos_token')
-    );
+    return getStoredToken();
   },
 
   getUser() {
@@ -163,7 +137,7 @@ export const authService = {
   // --- إدارة جلسة بوابة المدير (Admin Gate) ---
   async verifyAdmin({ identifier, password, pin }) {
     const payload = pin ? { pin } : { identifier, password };
-    const data = await request('/verify-admin', {
+    const data = await apiRequest('/auth/verify-admin', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -180,68 +154,39 @@ export const authService = {
 
   async lockAdmin() {
     try {
-      if (this.getAdminToken()) {
-        await request('/lock-admin', { method: 'POST' });
+      if (getValidAdminToken()) {
+        await apiRequest(
+          '/auth/lock-admin',
+          { method: 'POST' },
+          { skipAuthRedirect: true }
+        );
       }
+    } catch {
+      // نضمن قفل الجلسة محلياً حتى لو فشل طلب الإغلاق
     } finally {
-      sessionStorage.removeItem('multipos_admin_token');
-      sessionStorage.removeItem('multipos_admin_expires_at');
+      clearAdminSessionStorage();
     }
   },
 
   getAdminToken() {
-    const token = sessionStorage.getItem('multipos_admin_token');
-    if (!token) return null;
-
-    const expiresAt = sessionStorage.getItem('multipos_admin_expires_at');
-    if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
-      sessionStorage.removeItem('multipos_admin_token');
-      sessionStorage.removeItem('multipos_admin_expires_at');
-      return null;
-    }
-
-    return token;
+    return getValidAdminToken();
   },
 
   hasValidAdminSession() {
-    return Boolean(this.getAdminToken());
+    return Boolean(getValidAdminToken());
   },
 
   async updateAdminCredentials(payload) {
-    const token =
-      localStorage.getItem('multipos_token') ||
-      sessionStorage.getItem('multipos_token');
-    const activeStoreId = localStorage.getItem('multipos_active_store_id');
-    const adminToken = sessionStorage.getItem('multipos_admin_token');
-
-    const response = await fetch(`${ADMIN_API_URL}/credentials`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(activeStoreId ? { 'X-Store-Id': activeStoreId } : {}),
-        ...(adminToken ? { 'X-Admin-Token': adminToken } : {}),
+    const data = await apiRequest(
+      '/admin/credentials',
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
       },
-      body: JSON.stringify(payload),
-    });
+      { requireAdmin: true }
+    );
 
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      const firstValidationError = data.errors
-        ? Object.values(data.errors)[0][0]
-        : null;
-      const err = new Error(
-        firstValidationError || data.message || 'تعذر تحديث بيانات أمان المدير.'
-      );
-      if (data.code) err.code = data.code;
-      throw err;
-    }
-
-    const remember = Boolean(localStorage.getItem('multipos_token'));
-    const storage = remember ? localStorage : sessionStorage;
-
+    const storage = getActiveStorage();
     if (data.user) {
       storage.setItem('multipos_user', JSON.stringify(data.user));
     }
@@ -253,10 +198,14 @@ export const authService = {
   },
 
   async loginWithGoogle(accessToken, remember = true, intent = 'login') {
-    const data = await request('/google', {
-      method: 'POST',
-      body: JSON.stringify({ access_token: accessToken, intent }),
-    });
+    const data = await apiRequest(
+      '/auth/google',
+      {
+        method: 'POST',
+        body: JSON.stringify({ access_token: accessToken, intent }),
+      },
+      { skipAuthRedirect: true }
+    );
 
     if (data.token) {
       saveAuthSession(data.token, data.user, remember, data.permissions);

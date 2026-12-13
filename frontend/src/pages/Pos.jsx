@@ -37,6 +37,8 @@ import {
   LayoutDashboard,
   Loader2,
   X,
+  UserCheck,
+  WalletCards,
 } from 'lucide-react';
 import BrandLogo from '../components/auth/BrandLogo';
 import AdminGateModal from '../components/auth/AdminGateModal';
@@ -60,6 +62,7 @@ const ROLE_LABELS = {
 export default function Pos() {
   const navigate = useNavigate();
   const searchInputRef = useRef(null);
+  const cashInputRef = useRef(null);
 
   const storedUser = useMemo(() => authService.getUser(), []);
   const [permissions, setPermissions] = useState(() =>
@@ -144,6 +147,12 @@ export default function Pos() {
   const [showHeldList, setShowHeldList] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState(null);
 
+  // ملخص سريع لجلسة الكاشير الحالية
+  const [sessionStats, setSessionStats] = useState({
+    count: 0,
+    total: 0,
+  });
+
   const cart = useMemo(
     () => cartsByScope[scopeKey] || [],
     [cartsByScope, scopeKey]
@@ -174,6 +183,7 @@ export default function Pos() {
 
   const [adminGateTarget, setAdminGateTarget] = useState(null);
 
+  // خيارات الأنشطة
   const [selectedSize, setSelectedSize] = useState('L');
   const [selectedColor, setSelectedColor] = useState('أسود');
   const [weightKg, setWeightKg] = useState(1);
@@ -182,12 +192,19 @@ export default function Pos() {
   const [tableNumber, setTableNumber] = useState('T-01');
   const [kitchenNote, setKitchenNote] = useState('');
 
+  // بيانات العميل السريعة (اختيارية)
+  const [showCustomerBox, setShowCustomerBox] = useState(false);
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+
+  // الدفع والفاتورة
   const [discountAmount, setDiscountAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [paidAmount, setPaidAmount] = useState('');
   const [splitCash, setSplitCash] = useState('');
   const [splitCard, setSplitCard] = useState('');
   const [lastReceipt, setLastReceipt] = useState(null);
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -318,6 +335,14 @@ export default function Pos() {
       if (e.key === 'F2') {
         e.preventDefault();
         searchInputRef.current?.focus();
+      } else if (e.key === 'F4') {
+        e.preventDefault();
+        setPaymentMethod('cash');
+        cashInputRef.current?.focus();
+      } else if (e.key === 'Escape') {
+        setShowHeldList(false);
+        setShowReceiptModal(false);
+        setPendingSwitch(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -359,10 +384,13 @@ export default function Pos() {
     setSearchQuery('');
     setStockAlertMsg('');
     setLastReceipt(null);
+    setShowReceiptModal(false);
     setDiscountAmount(0);
     setPaidAmount('');
     setSplitCash('');
     setSplitCard('');
+    setCustomerName('');
+    setCustomerPhone('');
 
     if (type === 'business') {
       const nextBiz = businesses.find((b) => String(b.id) === String(targetId));
@@ -549,6 +577,8 @@ export default function Pos() {
     setSplitCard('');
     setKitchenNote('');
     setSerialNumber('');
+    setCustomerName('');
+    setCustomerPhone('');
     setStockAlertMsg('');
   };
 
@@ -578,6 +608,11 @@ export default function Pos() {
 
   const holdCurrentOrder = async () => {
     if (cart.length === 0 || isSubmitting || !activeBranchId) return;
+    if (!isOnline) {
+      setStockAlertMsg('لا يوجد اتصال بالإنترنت حالياً لتعليق الفاتورة.');
+      return;
+    }
+
     setIsSubmitting(true);
     setStockAlertMsg('');
     try {
@@ -590,6 +625,8 @@ export default function Pos() {
             ? tableNumber
             : null,
         kitchen_note: kitchenNote.trim() || null,
+        customer_name: customerName.trim() || null,
+        customer_phone: customerPhone.trim() || null,
         discount_amount: effectiveDiscount,
         items: cart.map((item) => ({
           product_id: Number(item.id),
@@ -639,6 +676,8 @@ export default function Pos() {
       setCart(restoredItems);
       setDiscountAmount(Number(order.discount_amount || 0));
       setKitchenNote(order.kitchen_note || '');
+      if (order.customer_name) setCustomerName(order.customer_name);
+      if (order.customer_phone) setCustomerPhone(order.customer_phone);
       if (order.order_type) setOrderType(order.order_type);
       if (order.table_number) setTableNumber(order.table_number);
       setShowHeldList(false);
@@ -651,8 +690,24 @@ export default function Pos() {
   const handleCheckout = async () => {
     if (cart.length === 0 || isSubmitting || !isSplitValid || !activeBranchId)
       return;
+
+    if (!isOnline) {
+      setStockAlertMsg(
+        'الاتصال بالإنترنت غير متاح حالياً. تأكد من الاتصال قبل إتمام الفاتورة.'
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     setStockAlertMsg('');
+
+    const snapshotItems = cart.map((item) => ({
+      name: item.name,
+      qty: item.qty,
+      price: item.price,
+      total: Number((item.price * item.qty).toFixed(2)),
+      metaLabel: item.metaLabel,
+    }));
 
     try {
       const payload = {
@@ -664,6 +719,8 @@ export default function Pos() {
             ? tableNumber
             : null,
         kitchen_note: kitchenNote.trim() || null,
+        customer_name: customerName.trim() || null,
+        customer_phone: customerPhone.trim() || null,
         discount_amount: effectiveDiscount,
         payment_method: paymentMethod,
         paid_amount:
@@ -694,23 +751,36 @@ export default function Pos() {
           ? `مقسم (نقدي ${Number(splitCash) || 0} + بطاقة ${Number(splitCard) || 0})`
           : PAYMENT_METHODS.find((m) => m.id === paymentMethod)?.label || 'نقدي';
 
+      const finalTotal = Number(savedOrder?.total ?? grandTotal);
+
       setLastReceipt({
         invoiceNumber: savedOrder?.invoice_number || `INV-${Date.now()}`,
         businessName: storeName,
         branchName: activeBranch.name,
-        itemsCount: cart.length,
+        cashierName: storedUser?.name || 'الكاشير',
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        items: snapshotItems,
+        itemsCount: snapshotItems.length,
         subtotal: Number(savedOrder?.subtotal ?? subtotal),
         discount: Number(savedOrder?.discount_amount ?? effectiveDiscount),
         tax: Number(savedOrder?.tax_amount ?? taxAmount),
-        total: Number(savedOrder?.total ?? grandTotal),
+        total: finalTotal,
         paymentMethod: methodLabel,
         changeDue: Number(savedOrder?.change_due ?? changeDue),
         kitchenNote: kitchenNote.trim(),
-        issuedAt: new Date().toLocaleTimeString('ar-EG', {
+        issuedAt: new Date().toLocaleString('ar-EG', {
+          day: 'numeric',
+          month: 'short',
           hour: '2-digit',
           minute: '2-digit',
         }),
       });
+
+      setSessionStats((prev) => ({
+        count: prev.count + 1,
+        total: Number((prev.total + finalTotal).toFixed(2)),
+      }));
 
       clearCart();
       setProductsRefreshTick((t) => t + 1);
@@ -721,9 +791,16 @@ export default function Pos() {
     }
   };
 
+  const handlePrintReceipt = () => {
+    if (!lastReceipt) return;
+    setShowReceiptModal(true);
+    setTimeout(() => {
+      window.print();
+    }, 120);
+  };
+
   const handleLogout = async () => {
     await authService.logout();
-    localStorage.removeItem('multipos_active_business_id');
     navigate('/login');
   };
 
@@ -745,8 +822,36 @@ export default function Pos() {
       dir="rtl"
       className="min-h-screen w-full bg-linear-to-br from-[#EAEFFA] via-[#F4F6FC] to-[#E3E8FA] flex flex-col"
     >
+      {/* أنماط طباعة الإيصال النظيفة */}
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          #pos-printable-receipt,
+          #pos-printable-receipt * {
+            visibility: visible !important;
+          }
+          #pos-printable-receipt {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100% !important;
+            max-width: 80mm !important;
+            margin: 0 auto !important;
+            padding: 12px !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+          .no-print {
+            display: none !important;
+          }
+        }
+      `}</style>
+
       {/* Header */}
-      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 sm:px-6 py-3 space-y-2.5">
+      <header className="no-print bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 sm:px-6 py-3 space-y-2.5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div className="flex items-start sm:items-center justify-between md:justify-start gap-3 min-w-0">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -803,8 +908,19 @@ export default function Pos() {
             </button>
           </div>
 
-          {/* أزرار الهيدر: شبكة متناسقة على الموبايل وصف مرن على الشاشات الأكبر */}
+          {/* أزرار الهيدر */}
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            {/* ملخص الجلسة الحالية */}
+            <div className="col-span-2 sm:col-span-1 bg-indigo-50/80 border border-indigo-100 rounded-xl px-3 py-1.5 flex items-center justify-between sm:justify-start gap-2 text-xs">
+              <span className="inline-flex items-center gap-1 font-bold text-[#4B3EC4]">
+                <WalletCards className="w-3.5 h-3.5 shrink-0" />
+                <span>الجلسة ({sessionStats.count}):</span>
+              </span>
+              <strong className="font-extrabold text-[#1A1D38]">
+                {sessionStats.total.toLocaleString()} {currency}
+              </strong>
+            </div>
+
             {heldOrders.length > 0 && (
               <div className="relative col-span-2 sm:col-span-1">
                 <button
@@ -975,7 +1091,7 @@ export default function Pos() {
 
       {/* تحذير تبديل النشاط أو الفرع */}
       {pendingSwitch && (
-        <div className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="no-print fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-100 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2 text-amber-700 font-extrabold text-sm">
@@ -1017,8 +1133,128 @@ export default function Pos() {
         </div>
       )}
 
+      {/* نافذة معاينة وطباعة الإيصال */}
+      {showReceiptModal && lastReceipt && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-100 space-y-4">
+            <div className="no-print flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <span className="text-sm font-extrabold text-[#1A1D38]">
+                إيصال الفاتورة
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowReceiptModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div id="pos-printable-receipt" className="space-y-3 text-xs">
+              <div className="text-center border-b border-dashed border-slate-300 pb-2.5">
+                <h3 className="text-base font-extrabold text-[#1A1D38]">
+                  {lastReceipt.businessName}
+                </h3>
+                <p className="text-[11px] text-slate-600 font-semibold">
+                  {lastReceipt.branchName} • {lastReceipt.issuedAt}
+                </p>
+                <p className="text-[11px] font-bold text-[#4B3EC4] mt-0.5">
+                  فاتورة #{lastReceipt.invoiceNumber}
+                </p>
+                {(lastReceipt.customerName || lastReceipt.customerPhone) && (
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    العميل: {lastReceipt.customerName || '—'}{' '}
+                    {lastReceipt.customerPhone
+                      ? `(${lastReceipt.customerPhone})`
+                      : ''}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5 border-b border-dashed border-slate-300 pb-2.5">
+                {lastReceipt.items.map((row, idx) => (
+                  <div
+                    key={`${row.name}-${idx}`}
+                    className="flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#1A1D38]">
+                        {row.name} × {row.qty}
+                      </p>
+                      {row.metaLabel && (
+                        <p className="text-[10px] text-slate-500">
+                          {row.metaLabel}
+                        </p>
+                      )}
+                    </div>
+                    <span className="font-extrabold text-[#1A1D38] shrink-0">
+                      {row.total.toLocaleString()} {currency}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex justify-between text-slate-600">
+                  <span>المجموع الفرعي</span>
+                  <span>
+                    {lastReceipt.subtotal.toLocaleString()} {currency}
+                  </span>
+                </div>
+                {lastReceipt.discount > 0 && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>الخصم</span>
+                    <span>
+                      -{lastReceipt.discount.toLocaleString()} {currency}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between text-slate-600">
+                  <span>الضريبة</span>
+                  <span>
+                    {lastReceipt.tax.toLocaleString()} {currency}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm font-extrabold text-[#1A1D38] pt-1 border-t border-slate-200">
+                  <span>الإجمالي</span>
+                  <span>
+                    {lastReceipt.total.toLocaleString()} {currency}
+                  </span>
+                </div>
+                <div className="flex justify-between text-[11px] text-slate-600 pt-1">
+                  <span>طريقة الدفع: {lastReceipt.paymentMethod}</span>
+                  {lastReceipt.changeDue > 0 && (
+                    <span>
+                      الباقي: {lastReceipt.changeDue.toLocaleString()} {currency}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="no-print flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-1 py-2.5 rounded-xl bg-[#4B3EC4] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                <span>طباعة الآن</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowReceiptModal(false)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-extrabold cursor-pointer"
+              >
+                إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* جسم صفحة الكاشير */}
-      <main className="flex-1 max-w-360 w-full mx-auto p-3.5 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <main className="no-print flex-1 max-w-360 w-full mx-auto p-3.5 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Categories Sidebar */}
         <aside className="lg:col-span-2 bg-white/95 rounded-2xl border border-white shadow-sm p-3 h-fit">
           <p className="text-[11px] font-extrabold text-[#646A85] px-2 mb-2">
@@ -1206,8 +1442,9 @@ export default function Pos() {
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#646A85]">
-              مخزون: <strong className="text-[#1A1D38]">{activeBranch.name}</strong>{' '}
-              ({products.length} منتج)
+              مخزون:{' '}
+              <strong className="text-[#1A1D38]">{activeBranch.name}</strong> (
+              {products.length} منتج)
             </span>
             <div className="inline-flex items-center bg-white/90 border border-slate-200/80 rounded-xl p-0.5 shrink-0">
               <button
@@ -1276,7 +1513,8 @@ export default function Pos() {
                 const isOutOfStock = stockQty <= 0;
                 const isLowStock = stockQty > 0 && stockQty <= threshold;
                 const displayPrice =
-                  businessType === 'clothing' && settings.sale_mode === 'wholesale'
+                  businessType === 'clothing' &&
+                  settings.sale_mode === 'wholesale'
                     ? Number(
                         product.wholesale_price ||
                           Math.round(product.price * 0.85)
@@ -1353,6 +1591,19 @@ export default function Pos() {
                 </h2>
               </div>
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowCustomerBox((v) => !v)}
+                  title="بيانات العميل"
+                  className={`px-2 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer ${
+                    showCustomerBox || customerName || customerPhone
+                      ? 'bg-[#ECE8FF] text-[#4B3EC4]'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>عميل</span>
+                </button>
                 {cart.length > 0 && (
                   <>
                     <button
@@ -1381,6 +1632,25 @@ export default function Pos() {
               </div>
             </div>
 
+            {showCustomerBox && (
+              <div className="mt-2.5 p-2.5 rounded-2xl bg-[#F6F7FC] border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="اسم العميل (اختياري)"
+                  className="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 font-semibold text-[#1A1D38] outline-none"
+                />
+                <input
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="رقم الهاتف (اختياري)"
+                  className="bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 font-semibold text-[#1A1D38] outline-none"
+                />
+              </div>
+            )}
+
             {lastReceipt && (
               <div className="mt-3 p-3 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs space-y-1">
                 <div className="flex items-center justify-between font-extrabold">
@@ -1390,7 +1660,7 @@ export default function Pos() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={handlePrintReceipt}
                     className="inline-flex items-center gap-1 text-[11px] bg-white px-2 py-1 rounded-lg border border-emerald-200 text-emerald-800 hover:bg-emerald-100 cursor-pointer"
                   >
                     <Printer className="w-3 h-3" />
@@ -1492,16 +1762,38 @@ export default function Pos() {
             </div>
 
             {paymentMethod === 'cash' && cart.length > 0 && (
-              <div className="flex items-center justify-between text-[#5A5E78] font-semibold">
-                <span>المدفوع نقداً ({currency})</span>
-                <input
-                  type="number"
-                  min="0"
-                  placeholder={String(grandTotal)}
-                  value={paidAmount}
-                  onChange={(e) => setPaidAmount(e.target.value)}
-                  className="w-24 bg-[#F6F7FC] border border-slate-200 rounded-lg px-2 py-1 text-left font-bold text-[#1A1D38] outline-none"
-                />
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[#5A5E78] font-semibold">
+                  <span>المدفوع نقداً ({currency})</span>
+                  <input
+                    ref={cashInputRef}
+                    type="number"
+                    min="0"
+                    placeholder={String(grandTotal)}
+                    value={paidAmount}
+                    onChange={(e) => setPaidAmount(e.target.value)}
+                    className="w-24 bg-[#F6F7FC] border border-slate-200 rounded-lg px-2 py-1 text-left font-bold text-[#1A1D38] outline-none"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPaidAmount(String(grandTotal))}
+                    className="px-2 py-1 rounded-lg bg-[#ECE8FF] text-[#4B3EC4] text-[10px] font-extrabold cursor-pointer"
+                  >
+                    المبلغ المطابق ({grandTotal})
+                  </button>
+                  {[50, 100, 200].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setPaidAmount(String(preset))}
+                      className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-[10px] font-bold cursor-pointer"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 

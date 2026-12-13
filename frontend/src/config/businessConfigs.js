@@ -303,17 +303,47 @@ export const BUSINESS_CONFIGS = {
   },
 };
 
-export function getBusinessConfig(businessType, customLabel) {
-  const baseConfig = BUSINESS_CONFIGS[businessType] || BUSINESS_CONFIGS.default;
+export const BUSINESS_OPTIONS = Object.entries(BUSINESS_CONFIGS)
+  .filter(([key]) => key !== 'default')
+  .map(([id, cfg]) => ({
+    id,
+    label: cfg.badgeLabel,
+    pageTitle: cfg.pageTitle,
+  }));
 
-  if (businessType === 'custom' && customLabel) {
+function normalizeBusinessType(businessType) {
+  if (!businessType || typeof businessType !== 'string') return 'default';
+  const normalized = businessType.trim().toLowerCase();
+  if (BUSINESS_CONFIGS[normalized]) return normalized;
+  if (normalized === 'custom') return 'default';
+  return 'default';
+}
+
+export function getDefaultToggles(config) {
+  const defaults = {};
+  (config?.toggles || []).forEach((item) => {
+    defaults[item.key] = Boolean(item.defaultValue);
+  });
+  return defaults;
+}
+
+export function getBusinessConfig(businessType, customLabel) {
+  const normalizedKey = normalizeBusinessType(businessType);
+  const baseConfig = BUSINESS_CONFIGS[normalizedKey] || BUSINESS_CONFIGS.default;
+  const trimmedCustom = typeof customLabel === 'string' ? customLabel.trim() : '';
+
+  if ((businessType === 'custom' || normalizedKey === 'default') && trimmedCustom) {
     return {
       ...baseConfig,
-      badgeLabel: customLabel,
-      pageTitle: `إعداد نشاط: ${customLabel}`,
-      featuresTitle: `مميزات إعدادات ${customLabel}`,
+      id: businessType === 'custom' ? 'custom' : baseConfig.id,
+      badgeLabel: trimmedCustom,
+      pageTitle: `إعداد نشاط: ${trimmedCustom}`,
+      featuresTitle: `مميزات إعدادات ${trimmedCustom}`,
     };
   }
 
-  return baseConfig;
+  return {
+    ...baseConfig,
+    id: businessType === 'custom' ? 'custom' : baseConfig.id,
+  };
 }

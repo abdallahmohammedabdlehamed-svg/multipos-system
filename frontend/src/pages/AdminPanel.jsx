@@ -21,6 +21,10 @@ import {
   Eye,
   EyeOff,
   UserCog,
+  TrendingUp,
+  AlertTriangle,
+  FileSpreadsheet,
+  X,
 } from 'lucide-react';
 import BrandLogo from '../components/auth/BrandLogo';
 import AdminGateModal from '../components/auth/AdminGateModal';
@@ -36,6 +40,33 @@ const TABS = [
   { id: 'security', label: 'أمان الإدارة', Icon: KeyRound },
 ];
 
+function escapeCsvCell(value) {
+  const str = String(value ?? '');
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function downloadCsv(filename, headers, rows) {
+  const bom = '\uFEFF';
+  const csvContent =
+    bom +
+    [headers, ...rows]
+      .map((row) => row.map(escapeCsvCell).join(','))
+      .join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 export default function AdminPanel() {
   const navigate = useNavigate();
 
@@ -50,6 +81,7 @@ export default function AdminPanel() {
 
   const [branches, setBranches] = useState([]);
   const [selectedBranchId, setSelectedBranchId] = useState('');
+  const [orderBranchFilter, setOrderBranchFilter] = useState('all');
   const [products, setProducts] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -62,6 +94,11 @@ export default function AdminPanel() {
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [showReAuthModal, setShowReAuthModal] = useState(false);
+
+  // نافذة تأكيد مخصصة بدلاً من window.confirm
+  const [confirmModal, setConfirmModal] = useState(null);
+  // نافذة تفاصيل الفاتورة
+  const [selectedOrderDetails, setSelectedOrderDetails] = useState(null);
 
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -116,6 +153,9 @@ export default function AdminPanel() {
 
   const currency = storeData?.currency || 'EGP';
   const businessType = storeData?.business_type || 'clothing';
+  const activeBranchName =
+    branches.find((b) => String(b.id) === String(selectedBranchId))?.name ||
+    '';
 
   const notify = useCallback((type, text) => {
     setFeedback({ type, text });
@@ -168,7 +208,10 @@ export default function AdminPanel() {
     };
   }, [baseRefreshTick, handleApiError]);
 
-  const currentTabKey = `${activeTab}__${selectedBranchId}__${productSearch}__${tabRefreshTick}`;
+  const effectiveOrdersBranch =
+    orderBranchFilter === 'all' ? undefined : orderBranchFilter;
+
+  const currentTabKey = `${activeTab}__${selectedBranchId}__${orderBranchFilter}__${productSearch}__${tabRefreshTick}`;
   const requiresTabFetch =
     (activeTab === 'products' && Boolean(selectedBranchId)) ||
     activeTab === 'employees' ||
@@ -196,7 +239,7 @@ export default function AdminPanel() {
     } else if (activeTab === 'orders') {
       requestPromise = posService
         .getOrders({
-          branchId: selectedBranchId || undefined,
+          branchId: effectiveOrdersBranch,
         })
         .then((res) => {
           if (!cancelled) setOrders(res?.orders?.data || []);
@@ -218,10 +261,36 @@ export default function AdminPanel() {
     requiresTabFetch,
     activeTab,
     selectedBranchId,
+    effectiveOrdersBranch,
+    orderBranchFilter,
     productSearch,
     currentTabKey,
     handleApiError,
   ]);
+
+  const productStats = useMemo(() => {
+    const lowOrOut = products.filter(
+      (p) => Number(p.stock ?? 0) <= Number(p.low_stock_threshold ?? 5)
+    ).length;
+    return {
+      totalProducts: products.length,
+      lowOrOut,
+    };
+  }, [products]);
+
+  const orderStats = useMemo(() => {
+    const completed = orders.filter((o) => o.status === 'completed');
+    const refunded = orders.filter((o) => o.status === 'refunded');
+    const revenue = completed.reduce(
+      (sum, o) => sum + Number(o.total || 0),
+      0
+    );
+    return {
+      completedCount: completed.length,
+      refundedCount: refunded.length,
+      revenue,
+    };
+  }, [orders]);
 
   const handleLockAndExit = async () => {
     await authService.lockAdmin();
@@ -315,15 +384,18 @@ export default function AdminPanel() {
     }
   };
 
-  const handleDeleteProduct = async (productId) => {
-    if (!window.confirm('هل أنت متأكد من حذف هذا المنتج؟')) return;
-    try {
-      await posService.deleteProduct(productId);
-      notify('success', 'تم حذف المنتج.');
-      setTabRefreshTick((t) => t + 1);
-    } catch (err) {
-      handleApiError(err);
-    }
+  const requestDeleteProduct = (prod) => {
+    setConfirmModal({
+      title: 'حذف المنتج',
+      message: `هل أنت متأكد من حذف المنتج "${prod.name}" نهائياً؟`,
+      confirmLabel: 'حذف المنتج',
+      danger: true,
+      onConfirm: async () => {
+        await posService.deleteProduct(prod.id);
+        notify('success', 'تم حذف المنتج.');
+        setTabRefreshTick((t) => t + 1);
+      },
+    });
   };
 
   const handleSaveStockAdjust = async (e) => {
@@ -367,15 +439,18 @@ export default function AdminPanel() {
     }
   };
 
-  const handleDeleteBranch = async (branchId) => {
-    if (!window.confirm('هل تريد حذف هذا الفرع؟')) return;
-    try {
-      await posService.deleteBranch(branchId);
-      notify('success', 'تم حذف الفرع.');
-      setBaseRefreshTick((t) => t + 1);
-    } catch (err) {
-      handleApiError(err);
-    }
+  const requestDeleteBranch = (br) => {
+    setConfirmModal({
+      title: 'حذف الفرع',
+      message: `هل تريد حذف الفرع "${br.name}"؟`,
+      confirmLabel: 'حذف الفرع',
+      danger: true,
+      onConfirm: async () => {
+        await posService.deleteBranch(br.id);
+        notify('success', 'تم حذف الفرع.');
+        setBaseRefreshTick((t) => t + 1);
+      },
+    });
   };
 
   const handleCreateEmployee = async (e) => {
@@ -427,32 +502,82 @@ export default function AdminPanel() {
     }
   };
 
-  const handleDeleteEmployee = async (empId) => {
-    if (!window.confirm('هل أنت متأكد من حذف حساب هذا الموظف نهائياً؟'))
-      return;
+  const requestDeleteEmployee = (emp) => {
+    setConfirmModal({
+      title: 'حذف حساب الموظف',
+      message: `هل أنت متأكد من حذف حساب الموظف "${emp.name}" نهائياً؟`,
+      confirmLabel: 'حذف الحساب',
+      danger: true,
+      onConfirm: async () => {
+        await posService.deleteEmployee(emp.id);
+        notify('success', 'تم حذف حساب الموظف.');
+        setTabRefreshTick((t) => t + 1);
+      },
+    });
+  };
+
+  const requestRefundOrder = (ord) => {
+    setConfirmModal({
+      title: 'استرجاع الفاتورة',
+      message: `سيتم إلغاء الفاتورة #${ord.invoice_number} وإعادة الأصناف لمخزون الفرع. هل تريد المتابعة؟`,
+      confirmLabel: 'تأكيد الاسترجاع',
+      danger: true,
+      onConfirm: async () => {
+        await posService.cancelOrder(ord.id);
+        notify('success', 'تم استرجاع الفاتورة وإعادة الكميات للمخزون.');
+        setTabRefreshTick((t) => t + 1);
+      },
+    });
+  };
+
+  const executeConfirmModal = async () => {
+    if (!confirmModal?.onConfirm || submitting) return;
+    setSubmitting(true);
     try {
-      await posService.deleteEmployee(empId);
-      notify('success', 'تم حذف حساب الموظف.');
-      setTabRefreshTick((t) => t + 1);
+      await confirmModal.onConfirm();
+      setConfirmModal(null);
     } catch (err) {
+      setConfirmModal(null);
       handleApiError(err);
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleRefundOrder = async (orderId) => {
-    if (
-      !window.confirm(
-        'سيتم إلغاء الفاتورة وإعادة الأصناف لمخزون الفرع. متابعة؟'
-      )
-    )
-      return;
-    try {
-      await posService.cancelOrder(orderId);
-      notify('success', 'تم استرجاع الفاتورة وإعادة الكميات للمخزون.');
-      setTabRefreshTick((t) => t + 1);
-    } catch (err) {
-      handleApiError(err);
-    }
+  const handleExportProductsCsv = () => {
+    downloadCsv(
+      `products-${activeBranchName || 'branch'}.csv`,
+      [
+        'المنتج',
+        'التصنيف',
+        'الباركود',
+        `السعر (${currency})`,
+        'الرصيد',
+        'الوحدة',
+      ],
+      products.map((p) => [
+        p.name,
+        p.category,
+        p.barcode || '',
+        p.price,
+        p.stock,
+        p.unit || '',
+      ])
+    );
+  };
+
+  const handleExportOrdersCsv = () => {
+    downloadCsv(
+      `orders-${orderBranchFilter}.csv`,
+      ['رقم الفاتورة', 'الفرع', 'الكاشير', `الإجمالي (${currency})`, 'الحالة'],
+      orders.map((o) => [
+        o.invoice_number,
+        o.branch?.name || '',
+        o.cashier?.name || '',
+        o.total,
+        o.status,
+      ])
+    );
   };
 
   const handleUpdateCredentials = async (e) => {
@@ -463,10 +588,7 @@ export default function AdminPanel() {
     const hasPasswordChange = Boolean(credentialsForm.new_password);
 
     if (!hasUsernameChange && !hasPasswordChange) {
-      notify(
-        'error',
-        'يرجى تعديل اسم المستخدم أو إدخال كلمة مرور جديدة.'
-      );
+      notify('error', 'يرجى تعديل اسم المستخدم أو إدخال كلمة مرور جديدة.');
       return;
     }
 
@@ -535,23 +657,13 @@ export default function AdminPanel() {
         setAdminPermissions(res.permissions);
       }
       setNewPin('');
-      notify(
-        'success',
-        'تم حفظ رمز الدخول السريع (PIN) للإدارة بنجاح.'
-      );
+      notify('success', 'تم حفظ رمز الدخول السريع (PIN) للإدارة بنجاح.');
     } catch (err) {
       handleApiError(err);
     } finally {
       setSubmitting(false);
     }
   };
-
-  const activeBranchName = useMemo(
-    () =>
-      branches.find((b) => String(b.id) === String(selectedBranchId))?.name ||
-      '',
-    [branches, selectedBranchId]
-  );
 
   return (
     <div
@@ -581,7 +693,6 @@ export default function AdminPanel() {
           </div>
         </div>
 
-        {/* ترتيب الأزرار على الموبايل والكمبيوتر */}
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
           <button
             type="button"
@@ -622,7 +733,10 @@ export default function AdminPanel() {
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setActiveTab(id)}
+                  onClick={() => {
+                    setActiveTab(id);
+                    setStockModalProduct(null);
+                  }}
                   className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition cursor-pointer ${
                     active
                       ? 'bg-[#4B3EC4] text-white shadow-xs'
@@ -636,26 +750,49 @@ export default function AdminPanel() {
             })}
           </div>
 
-          {(activeTab === 'products' || activeTab === 'orders') &&
-            branches.length > 0 && (
-              <label className="flex items-center justify-between sm:justify-start gap-2 bg-[#F6F7FC] border border-slate-200 rounded-xl px-3 py-2 text-xs w-full lg:w-auto shrink-0">
-                <span className="inline-flex items-center gap-1.5 font-bold text-[#646A85]">
-                  <Building2 className="w-4 h-4 text-[#5344D6]" />
-                  <span>الفرع:</span>
-                </span>
-                <select
-                  value={selectedBranchId}
-                  onChange={(e) => setSelectedBranchId(e.target.value)}
-                  className="bg-transparent font-extrabold text-[#1A1D38] outline-none cursor-pointer"
-                >
-                  {branches.map((br) => (
-                    <option key={br.id} value={br.id}>
-                      {br.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+          {activeTab === 'products' && branches.length > 0 && (
+            <label className="flex items-center justify-between sm:justify-start gap-2 bg-[#F6F7FC] border border-slate-200 rounded-xl px-3 py-2 text-xs w-full lg:w-auto shrink-0">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#646A85]">
+                <Building2 className="w-4 h-4 text-[#5344D6]" />
+                <span>الفرع:</span>
+              </span>
+              <select
+                value={selectedBranchId}
+                onChange={(e) => {
+                  setSelectedBranchId(e.target.value);
+                  setStockModalProduct(null);
+                }}
+                className="bg-transparent font-extrabold text-[#1A1D38] outline-none cursor-pointer"
+              >
+                {branches.map((br) => (
+                  <option key={br.id} value={br.id}>
+                    {br.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {activeTab === 'orders' && branches.length > 0 && (
+            <label className="flex items-center justify-between sm:justify-start gap-2 bg-[#F6F7FC] border border-slate-200 rounded-xl px-3 py-2 text-xs w-full lg:w-auto shrink-0">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#646A85]">
+                <Building2 className="w-4 h-4 text-[#5344D6]" />
+                <span>نطاق الفواتير:</span>
+              </span>
+              <select
+                value={orderBranchFilter}
+                onChange={(e) => setOrderBranchFilter(e.target.value)}
+                className="bg-transparent font-extrabold text-[#1A1D38] outline-none cursor-pointer"
+              >
+                <option value="all">كل الفروع</option>
+                {branches.map((br) => (
+                  <option key={br.id} value={br.id}>
+                    {br.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
 
         {/* رسائل التنبيه */}
@@ -679,6 +816,27 @@ export default function AdminPanel() {
         {/* 1. تبويب المنتجات والمخزون */}
         {activeTab === 'products' && (
           <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5 space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+              <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/70 p-3">
+                <p className="text-[#646A85] font-bold">إجمالي الأصناف</p>
+                <p className="text-base font-extrabold text-[#1A1D38] mt-0.5">
+                  {productStats.totalProducts}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-amber-50/70 border border-amber-200/70 p-3">
+                <p className="text-amber-800 font-bold">منخفض / نافد في الفرع</p>
+                <p className="text-base font-extrabold text-amber-900 mt-0.5">
+                  {productStats.lowOrOut}
+                </p>
+              </div>
+              <div className="col-span-2 sm:col-span-1 rounded-2xl bg-indigo-50/60 border border-indigo-200/60 p-3">
+                <p className="text-[#4B3EC4] font-bold">الفرع النشط</p>
+                <p className="text-sm font-extrabold text-[#1A1D38] mt-1 truncate">
+                  {activeBranchName || '—'}
+                </p>
+              </div>
+            </div>
+
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2 bg-[#F6F7FC] border border-slate-200 rounded-xl px-3 py-2 w-full sm:w-72">
                 <Search className="w-4 h-4 text-[#5344D6] shrink-0" />
@@ -691,14 +849,27 @@ export default function AdminPanel() {
                 />
               </div>
 
-              <button
-                type="button"
-                onClick={openCreateProduct}
-                className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-linear-to-l from-[#4333BF] via-[#5344D6] to-[#6B5CE7] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-indigo-500/20 cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span>إضافة منتج جديد</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {products.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportProductsCsv}
+                    className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-[#1A1D38] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+                    <span>تصدير CSV</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={openCreateProduct}
+                  className="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-linear-to-l from-[#4333BF] via-[#5344D6] to-[#6B5CE7] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-indigo-500/20 cursor-pointer shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>إضافة منتج جديد</span>
+                </button>
+              </div>
             </div>
 
             {showProductForm && (
@@ -932,7 +1103,6 @@ export default function AdminPanel() {
               </form>
             )}
 
-            {/* جدول المنتجات بتمرير أفقي واضح */}
             <div className="overflow-x-auto rounded-2xl border border-slate-100">
               <table className="w-full min-w-160 text-right text-xs">
                 <thead>
@@ -1000,7 +1170,7 @@ export default function AdminPanel() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDeleteProduct(prod.id)}
+                            onClick={() => requestDeleteProduct(prod)}
                             title="حذف"
                             className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer"
                           >
@@ -1089,7 +1259,7 @@ export default function AdminPanel() {
                   {!br.is_main && (
                     <button
                       type="button"
-                      onClick={() => handleDeleteBranch(br.id)}
+                      onClick={() => requestDeleteBranch(br)}
                       className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1252,7 +1422,7 @@ export default function AdminPanel() {
                         <td className="py-2.5 px-3 text-left whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => handleDeleteEmployee(emp.id)}
+                            onClick={() => requestDeleteEmployee(emp)}
                             className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1269,7 +1439,45 @@ export default function AdminPanel() {
 
         {/* 4. تبويب الفواتير والاسترجاع */}
         {activeTab === 'orders' && (
-          <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5">
+          <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/70 p-3 flex items-center justify-between">
+                <div>
+                  <p className="text-emerald-800 font-bold">مبيعات مكتملة</p>
+                  <p className="text-base font-extrabold text-emerald-950 mt-0.5">
+                    {orderStats.revenue.toLocaleString()} {currency}
+                  </p>
+                </div>
+                <TrendingUp className="w-5 h-5 text-emerald-700" />
+              </div>
+
+              <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/70 p-3">
+                <p className="text-[#646A85] font-bold">فواتير مكتملة</p>
+                <p className="text-base font-extrabold text-[#1A1D38] mt-0.5">
+                  {orderStats.completedCount}
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-red-50/60 border border-red-200/60 p-3 flex items-center justify-between">
+                <div>
+                  <p className="text-red-700 font-bold">فواتير مسترجعة</p>
+                  <p className="text-base font-extrabold text-red-800 mt-0.5">
+                    {orderStats.refundedCount}
+                  </p>
+                </div>
+                {orders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportOrdersCsv}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[#1A1D38] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>CSV</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="overflow-x-auto rounded-2xl border border-slate-100">
               <table className="w-full min-w-155 text-right text-xs">
                 <thead>
@@ -1283,23 +1491,39 @@ export default function AdminPanel() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {orders.length === 0 ? (
+                  {loading ? (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="py-8 text-center text-[#4B3EC4] font-bold"
+                      >
+                        <Loader2 className="w-4 h-4 animate-spin inline ml-1.5" />
+                        جاري التحميل...
+                      </td>
+                    </tr>
+                  ) : orders.length === 0 ? (
                     <tr>
                       <td
                         colSpan={6}
                         className="py-8 text-center text-slate-400 font-bold"
                       >
-                        لا توجد فواتير مسجلة لهذا الفرع بعد.
+                        لا توجد فواتير مسجلة لهذا النطاق بعد.
                       </td>
                     </tr>
                   ) : (
                     orders.map((ord) => (
                       <tr key={ord.id} className="hover:bg-slate-50/80">
                         <td className="py-2.5 px-3 font-extrabold text-[#1A1D38] whitespace-nowrap">
-                          {ord.invoice_number}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderDetails(ord)}
+                            className="hover:text-[#4B3EC4] underline decoration-dotted cursor-pointer"
+                          >
+                            {ord.invoice_number}
+                          </button>
                         </td>
                         <td className="py-2.5 px-3 text-[#646A85] whitespace-nowrap">
-                          {ord.branch?.name || activeBranchName}
+                          {ord.branch?.name || '—'}
                         </td>
                         <td className="py-2.5 px-3 text-[#646A85] whitespace-nowrap">
                           {ord.cashier?.name || '—'}
@@ -1324,11 +1548,18 @@ export default function AdminPanel() {
                                 : 'معلقة'}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-left whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-left space-x-1.5 space-x-reverse whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderDetails(ord)}
+                            className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-bold cursor-pointer"
+                          >
+                            تفاصيل
+                          </button>
                           {ord.status === 'completed' && (
                             <button
                               type="button"
-                              onClick={() => handleRefundOrder(ord.id)}
+                              onClick={() => requestRefundOrder(ord)}
                               className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-extrabold inline-flex items-center gap-1 cursor-pointer"
                             >
                               <RotateCcw className="w-3 h-3" />
@@ -1526,6 +1757,133 @@ export default function AdminPanel() {
           </div>
         )}
       </main>
+
+      {/* نافذة تأكيد مخصصة */}
+      {confirmModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-100 space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2 text-red-700 font-extrabold text-sm">
+                <AlertTriangle className="w-5 h-5 shrink-0" />
+                <span>{confirmModal.title}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmModal(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#5A5E78] leading-relaxed font-semibold">
+              {confirmModal.message}
+            </p>
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setConfirmModal(null)}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={executeConfirmModal}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                {submitting ? 'جاري التنفيذ...' : confirmModal.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* نافذة تفاصيل الفاتورة */}
+      {selectedOrderDetails && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-100 space-y-3.5 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div>
+                <h3 className="text-sm font-extrabold text-[#1A1D38]">
+                  تفاصيل الفاتورة #{selectedOrderDetails.invoice_number}
+                </h3>
+                <p className="text-[11px] text-[#646A85]">
+                  {selectedOrderDetails.branch?.name || '—'} •{' '}
+                  {selectedOrderDetails.cashier?.name || '—'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrderDetails(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {Array.isArray(selectedOrderDetails.items) &&
+            selectedOrderDetails.items.length > 0 ? (
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                {selectedOrderDetails.items.map((item, idx) => (
+                  <div
+                    key={item.id || idx}
+                    className="flex items-center justify-between bg-[#F6F7FC] rounded-xl px-3 py-2"
+                  >
+                    <div>
+                      <p className="font-extrabold text-[#1A1D38]">
+                        {item.product_name || item.name} × {item.quantity}
+                      </p>
+                      <p className="text-[10px] text-[#646A85]">
+                        سعر الوحدة:{' '}
+                        {Number(item.unit_price || 0).toLocaleString()} {currency}
+                      </p>
+                    </div>
+                    <span className="font-extrabold text-[#4B3EC4]">
+                      {Number(
+                        item.total ??
+                          Number(item.unit_price || 0) *
+                            Number(item.quantity || 0)
+                      ).toLocaleString()}{' '}
+                      {currency}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-slate-500 font-semibold py-2">
+                لا توجد أصناف تفصيلية مرفقة في هذا السجل.
+              </p>
+            )}
+
+            <div className="border-t border-slate-200 pt-2.5 space-y-1">
+              {selectedOrderDetails.customer_name && (
+                <p className="text-[#5A5E78] font-bold">
+                  العميل: {selectedOrderDetails.customer_name}{' '}
+                  {selectedOrderDetails.customer_phone
+                    ? `(${selectedOrderDetails.customer_phone})`
+                    : ''}
+                </p>
+              )}
+              <div className="flex justify-between font-extrabold text-sm text-[#1A1D38]">
+                <span>الإجمالي</span>
+                <span className="text-[#4B3EC4]">
+                  {Number(selectedOrderDetails.total).toLocaleString()} {currency}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelectedOrderDetails(null)}
+              className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold cursor-pointer"
+            >
+              إغلاق
+            </button>
+          </div>
+        </div>
+      )}
 
       <AdminGateModal
         isOpen={showReAuthModal}

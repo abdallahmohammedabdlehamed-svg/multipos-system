@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Plus, ArrowLeft, Check, LogOut, Store, Loader2 } from 'lucide-react';
+import {
+  User,
+  Plus,
+  ArrowLeft,
+  Check,
+  LogOut,
+  Store,
+  Loader2,
+  ShoppingBag,
+} from 'lucide-react';
 import BrandLogo from '../components/auth/BrandLogo';
 import OnboardingStepper from '../components/onboarding/OnboardingStepper';
 import {
@@ -42,27 +51,32 @@ const BUSINESS_TYPES = [
   },
 ];
 
+function safeJsonParse(key) {
+  try {
+    const raw =
+      localStorage.getItem(key) || sessionStorage.getItem(key) || 'null';
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
 
-  const storedUser =
-    authService.getUser?.() ||
-    JSON.parse(
-      localStorage.getItem('multipos_user') ||
-        sessionStorage.getItem('multipos_user') ||
-        'null'
-    );
-
-  const savedBusiness = JSON.parse(
-    localStorage.getItem('multipos_selected_business') || 'null'
-  );
+  const storedUser = authService.getUser?.() || safeJsonParse('multipos_user');
+  const savedBusiness = safeJsonParse('multipos_selected_business');
+  const initialStore = safeJsonParse('multipos_store');
 
   const [selectedId, setSelectedId] = useState(savedBusiness?.id || 'clothing');
   const [showCustomInput, setShowCustomInput] = useState(
     savedBusiness?.id === 'custom'
   );
   const [customBusinessName, setCustomBusinessName] = useState(
-    savedBusiness?.id === 'custom' ? savedBusiness.label : ''
+    savedBusiness?.id === 'custom' ? savedBusiness.label || '' : ''
+  );
+  const [hasConfiguredStore, setHasConfiguredStore] = useState(
+    Boolean(initialStore?.name)
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -76,25 +90,32 @@ export default function Dashboard() {
         if (!isMounted) return;
 
         if (res?.store) {
-          const { business_type, business_label } = res.store;
-          setSelectedId(business_type);
+          const { business_type, business_label, name } = res.store;
+          const resolvedType = business_type || 'clothing';
+          const resolvedLabel =
+            business_label ||
+            BUSINESS_TYPES.find((item) => item.id === resolvedType)?.title ||
+            'ملابس وأزياء';
 
-          if (business_type === 'custom') {
+          setSelectedId(resolvedType);
+          setHasConfiguredStore(Boolean(name));
+
+          if (resolvedType === 'custom') {
             setShowCustomInput(true);
-            setCustomBusinessName(business_label);
+            setCustomBusinessName(resolvedLabel);
           } else {
             setShowCustomInput(false);
-            setCustomBusinessName('');
           }
 
           localStorage.setItem('multipos_store', JSON.stringify(res.store));
           localStorage.setItem(
             'multipos_selected_business',
-            JSON.stringify({ id: business_type, label: business_label })
+            JSON.stringify({ id: resolvedType, label: resolvedLabel })
           );
         } else {
           localStorage.removeItem('multipos_store');
           localStorage.removeItem('multipos_selected_business');
+          setHasConfiguredStore(false);
           setSelectedId('clothing');
           setShowCustomInput(false);
           setCustomBusinessName('');
@@ -140,10 +161,27 @@ export default function Dashboard() {
         business_label: businessLabel,
       });
 
+      localStorage.setItem(
+        'multipos_selected_business',
+        JSON.stringify({ id: selectedId, label: businessLabel })
+      );
+
+      const currentStore = safeJsonParse('multipos_store');
+      if (currentStore && typeof currentStore === 'object') {
+        localStorage.setItem(
+          'multipos_store',
+          JSON.stringify({
+            ...currentStore,
+            business_type: selectedId,
+            business_label: businessLabel,
+          })
+        );
+      }
+
       navigate('/setup-store');
     } catch (err) {
       setError(
-        err.message ||
+        err?.message ||
           'تعذر حفظ نوع النشاط، تأكد من تشغيل السيرفر وحاول مرة أخرى.'
       );
     } finally {
@@ -283,8 +321,21 @@ export default function Dashboard() {
             </button>
           </div>
 
-          <div className="lg:hidden shrink-0" dir="ltr">
-            <BrandLogo variant="dark" />
+          <div className="flex items-center gap-2 shrink-0">
+            {hasConfiguredStore && (
+              <button
+                type="button"
+                onClick={() => navigate('/pos')}
+                className="px-3 py-1.5 rounded-xl bg-white/90 hover:bg-white border border-indigo-200/80 text-[#4B3EC4] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>الذهاب للكاشير</span>
+              </button>
+            )}
+
+            <div className="lg:hidden" dir="ltr">
+              <BrandLogo variant="dark" />
+            </div>
           </div>
         </header>
 
@@ -395,6 +446,12 @@ export default function Dashboard() {
                       setCustomBusinessName(e.target.value);
                       setError('');
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleContinue();
+                      }
+                    }}
                     className="w-full text-sm text-right text-[#1A1D38] placeholder:text-slate-400 outline-none"
                   />
                 </div>
@@ -404,8 +461,13 @@ export default function Dashboard() {
                     disabled={saving}
                     onClick={() => {
                       setShowCustomInput(false);
-                      setSelectedId('clothing');
-                      setCustomBusinessName('');
+                      setSelectedId(
+                        initialStore?.business_type &&
+                          initialStore.business_type !== 'custom'
+                          ? initialStore.business_type
+                          : 'clothing'
+                      );
+                      setError('');
                     }}
                     className="px-3 py-2 rounded-xl text-xs font-bold text-slate-600 bg-white/70 hover:bg-white transition cursor-pointer"
                   >

@@ -13,6 +13,8 @@ import {
   Check,
   ArrowRight,
   Loader2,
+  RotateCcw,
+  Sparkles,
 } from 'lucide-react';
 import BrandLogo from '../components/auth/BrandLogo';
 import OnboardingStepper from '../components/onboarding/OnboardingStepper';
@@ -29,6 +31,8 @@ const CURRENCIES = [
   { code: 'USD', label: 'دولار أمريكي (USD)', flag: '🇺🇸' },
 ];
 
+const MAX_BRANCHES = 50;
+
 export default function SetupStore() {
   const navigate = useNavigate();
 
@@ -40,12 +44,22 @@ export default function SetupStore() {
         'null'
     );
 
-  const [initialStore] = useState(() =>
-    JSON.parse(localStorage.getItem('multipos_store') || 'null')
-  );
-  const [initialSelected] = useState(() =>
-    JSON.parse(localStorage.getItem('multipos_selected_business') || 'null')
-  );
+  const [initialStore] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('multipos_store') || 'null');
+    } catch {
+      return null;
+    }
+  });
+  const [initialSelected] = useState(() => {
+    try {
+      return JSON.parse(
+        localStorage.getItem('multipos_selected_business') || 'null'
+      );
+    } catch {
+      return null;
+    }
+  });
 
   const [businessType, setBusinessType] = useState(
     initialStore?.business_type || initialSelected?.id || 'clothing'
@@ -90,11 +104,16 @@ export default function SetupStore() {
       if (userToggles[item.key] !== undefined) {
         merged[item.key] = Boolean(userToggles[item.key]);
       } else {
-        merged[item.key] = item.defaultValue;
+        merged[item.key] = Boolean(item.defaultValue);
       }
     });
     return merged;
   }, [config, userToggles]);
+
+  const enabledTogglesCount = useMemo(
+    () => Object.values(togglesState).filter(Boolean).length,
+    [togglesState]
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -103,17 +122,21 @@ export default function SetupStore() {
       .then((res) => {
         if (!isMounted || !res?.store) return;
         const s = res.store;
-        setBusinessType(s.business_type);
-        setBusinessLabel(s.business_label);
+        if (s.business_type) setBusinessType(s.business_type);
+        if (s.business_label) setBusinessLabel(s.business_label);
         if (s.name) setStoreName(s.name);
         if (s.currency) setCurrency(s.currency);
-        if (s.tax_rate !== null && s.tax_rate !== undefined)
+        if (s.tax_rate !== null && s.tax_rate !== undefined) {
           setTaxRate(Number(s.tax_rate));
-        if (s.branches_count) setBranchesCount(s.branches_count);
+        }
+        if (s.branches_count) {
+          setBranchesCount(
+            Math.min(MAX_BRANCHES, Math.max(1, Number(s.branches_count)))
+          );
+        }
         if (s.settings?.sale_mode) setSaleMode(s.settings.sale_mode);
-
-        if (s.settings) {
-          setUserToggles((prev) => ({ ...s.settings, ...prev }));
+        if (s.settings && typeof s.settings === 'object') {
+          setUserToggles(s.settings);
         }
         localStorage.setItem('multipos_store', JSON.stringify(s));
       })
@@ -131,6 +154,19 @@ export default function SetupStore() {
     }));
   };
 
+  const handleResetDefaults = () => {
+    const defaults = {};
+    config.toggles.forEach((item) => {
+      defaults[item.key] = Boolean(item.defaultValue);
+    });
+    setUserToggles(defaults);
+    setSaleMode('retail');
+    setCurrency('EGP');
+    setTaxRate(14);
+    setBranchesCount(1);
+    setError('');
+  };
+
   const handleCompleteSetup = async (e) => {
     e.preventDefault();
 
@@ -138,6 +174,12 @@ export default function SetupStore() {
       setError('يرجى إدخال اسم المحل أو النشاط التجاري للمتابعة.');
       return;
     }
+
+    const normalizedTax = Math.min(100, Math.max(0, Number(taxRate) || 0));
+    const normalizedBranches = Math.min(
+      MAX_BRANCHES,
+      Math.max(1, Number(branchesCount) || 1)
+    );
 
     setError('');
     setSaving(true);
@@ -150,9 +192,11 @@ export default function SetupStore() {
     try {
       const res = await storeService.saveStoreSettings({
         name: storeName.trim(),
+        business_type: businessType,
+        business_label: businessLabel,
         currency,
-        tax_rate: Number(taxRate) || 0,
-        branches_count: Number(branchesCount) || 1,
+        tax_rate: normalizedTax,
+        branches_count: normalizedBranches,
         settings: settingsPayload,
       });
 
@@ -173,7 +217,7 @@ export default function SetupStore() {
       navigate('/pos');
     } catch (err) {
       setError(
-        err.message || 'حدث خطأ أثناء حفظ الإعدادات، يرجى المحاولة مرة أخرى.'
+        err?.message || 'حدث خطأ أثناء حفظ الإعدادات، يرجى المحاولة مرة أخرى.'
       );
     } finally {
       setSaving(false);
@@ -357,6 +401,33 @@ export default function SetupStore() {
             onSubmit={handleCompleteSetup}
             className="bg-white/95 backdrop-blur-md rounded-3xl border border-white shadow-xl shadow-indigo-950/5 p-3.5 sm:px-5 sm:py-3.5 space-y-2.5 mb-2"
           >
+            {/* شريط معاينة سريعة وإعادة ضبط */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F6F7FC] border border-slate-200/70 rounded-2xl px-3 py-1.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2 font-bold text-[#4B3EC4]">
+                <span className="inline-flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{config.badgeLabel}</span>
+                </span>
+                <span className="text-slate-300">•</span>
+                <span className="text-[#1A1D38]">
+                  العملة: {currency} | الضريبة: {Number(taxRate) || 0}%
+                </span>
+                <span className="text-slate-300">•</span>
+                <span className="text-emerald-700">
+                  المزايا المفعّلة: {enabledTogglesCount}/{config.toggles.length}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleResetDefaults}
+                className="inline-flex items-center gap-1 text-[#5A5E78] hover:text-[#4B3EC4] font-extrabold transition cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>استعادة الافتراضي</span>
+              </button>
+            </div>
+
             {/* الصف الأول */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 p-2.5 sm:p-3">
@@ -580,7 +651,11 @@ export default function SetupStore() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setBranchesCount((prev) => prev + 1)}
+                    onClick={() =>
+                      setBranchesCount((prev) =>
+                        Math.min(MAX_BRANCHES, prev + 1)
+                      )
+                    }
                     className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-indigo-100 text-[#1A1D38] flex items-center justify-center transition cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />

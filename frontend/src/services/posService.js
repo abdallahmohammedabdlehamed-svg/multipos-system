@@ -1,62 +1,11 @@
-import { authService } from './authService';
-
-const BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
-const API_BASE_URL = `${BASE_URL}/api`;
-
-async function request(endpoint, options = {}, { requireAdmin = false } = {}) {
-  const token = authService.getToken();
-  const activeStoreId = localStorage.getItem('multipos_active_store_id');
-  const adminToken = requireAdmin ? authService.getAdminToken() : null;
-
-  if (requireAdmin && !adminToken) {
-    const error = new Error('يتطلب هذا الإجراء تسجيل الدخول إلى لوحة الإدارة.');
-    error.code = 'ADMIN_GATE_REQUIRED';
-    throw error;
-  }
-
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(activeStoreId ? { 'X-Store-Id': activeStoreId } : {}),
-      ...(adminToken ? { 'X-Admin-Token': adminToken } : {}),
-      ...(options.headers || {}),
-    },
-  });
-
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    if (
-      response.status === 403 &&
-      (data.code === 'ADMIN_GATE_REQUIRED' || data.code === 'ADMIN_GATE_EXPIRED')
-    ) {
-      sessionStorage.removeItem('multipos_admin_token');
-      sessionStorage.removeItem('multipos_admin_expires_at');
-    }
-
-    const firstValidationError = data.errors
-      ? Object.values(data.errors)[0]?.[0]
-      : null;
-    const error = new Error(
-      firstValidationError || data.message || 'حدث خطأ أثناء الاتصال بالخادم.'
-    );
-    error.code = data.code || null;
-    error.status = response.status;
-    throw error;
-  }
-
-  return data;
-}
+import { apiRequest } from './apiClient';
 
 export const posService = {
   // ========================
   // 1. مسارات شاشة الكاشير (POS)
   // ========================
   async getBranches() {
-    return request('/branches', { method: 'GET' });
+    return apiRequest('/branches', { method: 'GET' });
   },
 
   async getProducts({ branchId, filter = 'all', search = '' } = {}) {
@@ -66,7 +15,7 @@ export const posService = {
     if (search.trim()) params.set('search', search.trim());
 
     const query = params.toString();
-    return request(`/products${query ? `?${query}` : ''}`, { method: 'GET' });
+    return apiRequest(`/products${query ? `?${query}` : ''}`, { method: 'GET' });
   },
 
   async getOrders({ branchId, status, page = 1 } = {}) {
@@ -76,22 +25,22 @@ export const posService = {
     if (page > 1) params.set('page', String(page));
 
     const query = params.toString();
-    return request(`/orders${query ? `?${query}` : ''}`, { method: 'GET' });
+    return apiRequest(`/orders${query ? `?${query}` : ''}`, { method: 'GET' });
   },
 
   async createOrder(payload) {
-    return request('/orders', {
+    return apiRequest('/orders', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   },
 
   async getOrder(orderId) {
-    return request(`/orders/${orderId}`, { method: 'GET' });
+    return apiRequest(`/orders/${orderId}`, { method: 'GET' });
   },
 
   async recallOrder(orderId) {
-    return request(`/orders/${orderId}/recall`, {
+    return apiRequest(`/orders/${orderId}/recall`, {
       method: 'POST',
     });
   },
@@ -100,7 +49,7 @@ export const posService = {
   // 2. مسارات لوحة الإدارة (محمية بـ Admin Gate)
   // ========================
   async updateAdminPin(pin) {
-    return request(
+    return apiRequest(
       '/admin/pin',
       {
         method: 'POST',
@@ -112,7 +61,7 @@ export const posService = {
 
   // الفروع
   async createBranch(payload) {
-    return request(
+    return apiRequest(
       '/admin/branches',
       {
         method: 'POST',
@@ -123,7 +72,7 @@ export const posService = {
   },
 
   async updateBranch(branchId, payload) {
-    return request(
+    return apiRequest(
       `/admin/branches/${branchId}`,
       {
         method: 'PUT',
@@ -134,7 +83,7 @@ export const posService = {
   },
 
   async deleteBranch(branchId) {
-    return request(
+    return apiRequest(
       `/admin/branches/${branchId}`,
       {
         method: 'DELETE',
@@ -145,7 +94,7 @@ export const posService = {
 
   // المنتجات والمخزون
   async createProduct(payload) {
-    return request(
+    return apiRequest(
       '/admin/products',
       {
         method: 'POST',
@@ -156,7 +105,7 @@ export const posService = {
   },
 
   async updateProduct(productId, payload) {
-    return request(
+    return apiRequest(
       `/admin/products/${productId}`,
       {
         method: 'PUT',
@@ -167,7 +116,7 @@ export const posService = {
   },
 
   async adjustStock(productId, payload) {
-    return request(
+    return apiRequest(
       `/admin/products/${productId}/stock`,
       {
         method: 'POST',
@@ -178,7 +127,7 @@ export const posService = {
   },
 
   async deleteProduct(productId) {
-    return request(
+    return apiRequest(
       `/admin/products/${productId}`,
       {
         method: 'DELETE',
@@ -189,7 +138,7 @@ export const posService = {
 
   // استرجاع/إلغاء الفواتير المكتملة
   async cancelOrder(orderId) {
-    return request(
+    return apiRequest(
       `/admin/orders/${orderId}/cancel`,
       {
         method: 'POST',
@@ -200,11 +149,11 @@ export const posService = {
 
   // إدارة موظفي الكاشير
   async getEmployees() {
-    return request('/admin/employees', { method: 'GET' }, { requireAdmin: true });
+    return apiRequest('/admin/employees', { method: 'GET' }, { requireAdmin: true });
   },
 
   async createEmployee(payload) {
-    return request(
+    return apiRequest(
       '/admin/employees',
       {
         method: 'POST',
@@ -215,7 +164,7 @@ export const posService = {
   },
 
   async updateEmployee(employeeId, payload) {
-    return request(
+    return apiRequest(
       `/admin/employees/${employeeId}`,
       {
         method: 'PUT',
@@ -226,7 +175,7 @@ export const posService = {
   },
 
   async deleteEmployee(employeeId) {
-    return request(
+    return apiRequest(
       `/admin/employees/${employeeId}`,
       {
         method: 'DELETE',
