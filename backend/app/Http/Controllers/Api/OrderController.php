@@ -92,7 +92,8 @@ class OrderController extends Controller
             ->firstOrFail();
 
         $status = $validated['status'] ?? 'completed';
-        $allowNegative = (bool) ($validated['allow_negative_stock'] ?? false);
+        $storeSettings = is_array($store->settings) ? $store->settings : [];
+        $allowNegative = (bool) ($storeSettings['allow_negative_stock'] ?? false);
 
         $order = DB::transaction(function () use ($user, $store, $branch, $validated, $status, $allowNegative) {
             $subtotal = 0;

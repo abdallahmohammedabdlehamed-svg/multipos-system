@@ -72,7 +72,6 @@ export default function Pos() {
   const userRole = permissions?.role || storedUser?.role || 'owner';
   const canSwitchBusiness = Boolean(permissions?.can_switch_business);
   const canSwitchBranch = Boolean(permissions?.can_switch_branches);
-  const canOverrideStock = Boolean(permissions?.is_owner);
 
   const [storeData, setStoreData] = useState(() => {
     try {
@@ -361,6 +360,7 @@ export default function Pos() {
     activeBusiness?.tax_rate ?? storeData?.tax_rate ?? 14
   );
   const settings = activeBusiness?.settings || storeData?.settings || {};
+  const allowNegativeStock = Boolean(settings.allow_negative_stock);
 
   const hasBarcode = settings.use_barcode ?? settings.barcode ?? true;
   const hasWeightSales =
@@ -447,14 +447,14 @@ export default function Pos() {
       .filter((row) => row.id === product.id)
       .reduce((sum, row) => sum + row.qty, 0);
 
-    if (availableStock <= 0 && !canOverrideStock) {
+    if (availableStock <= 0 && !allowNegativeStock) {
       setStockAlertMsg(
-        `المنتج "${product.name}" غير متوفر في مخزون ${activeBranch.name}.`
+        `المنتج "${product.name}" نفد من مخزون ${activeBranch.name} ولا يمكن إضافته للفاتورة.`
       );
       return;
     }
 
-    if (existingQtyInCart + qty > availableStock && !canOverrideStock) {
+    if (existingQtyInCart + qty > availableStock && !allowNegativeStock) {
       setStockAlertMsg(
         `الكمية المتاحة في ${activeBranch.name} من "${product.name}" هي (${availableStock}) فقط.`
       );
@@ -553,7 +553,7 @@ export default function Pos() {
             ? Number(productDef.stock ?? 0)
             : Number(item.stock ?? Infinity);
 
-          if (delta > 0 && nextQty > availableStock && !canOverrideStock) {
+          if (delta > 0 && nextQty > availableStock && !allowNegativeStock) {
             setStockAlertMsg(
               `الحد الأقصى المتاح في ${activeBranch.name} هو ${availableStock}.`
             );
@@ -727,7 +727,7 @@ export default function Pos() {
           paymentMethod === 'cash' && paidAmount !== ''
             ? Number(paidAmount)
             : grandTotal,
-        allow_negative_stock: canOverrideStock,
+        allow_negative_stock: allowNegativeStock,
         items: cart.map((item) => ({
           product_id: Number(item.id),
           quantity: Number(item.qty),
@@ -1527,8 +1527,8 @@ export default function Pos() {
                     type="button"
                     onClick={() => addToCart(product)}
                     className={`bg-white/95 hover:bg-[#F8F6FF] border border-white hover:border-indigo-300 rounded-2xl p-3.5 text-right shadow-sm transition flex items-center justify-between gap-3 cursor-pointer ${
-                      viewMode === 'list' ? 'w-full' : ''
-                    }`}
+                      isOutOfStock && !allowNegativeStock ? 'opacity-70' : ''
+                    } ${viewMode === 'list' ? 'w-full' : ''}`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
