@@ -129,7 +129,9 @@ class ProductController extends Controller
             'low_stock_threshold' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        $product = DB::transaction(function () use ($store, $validated) {
+        $normalizedAttributes = $this->normalizeAttributes($validated['attributes'] ?? null);
+
+        $product = DB::transaction(function () use ($store, $validated, $normalizedAttributes) {
             $product = $store->products()->create([
                 'name' => $validated['name'],
                 'barcode' => $validated['barcode'] ?? null,
@@ -143,7 +145,7 @@ class ProductController extends Controller
                 'has_offer' => $validated['has_offer'] ?? false,
                 'warranty_period' => $validated['warranty_period'] ?? null,
                 'prep_area' => $validated['prep_area'] ?? null,
-                'attributes' => $validated['attributes'] ?? null,
+                'attributes' => $normalizedAttributes,
             ]);
 
             $targetBranchId = $validated['branch_id'] ?? $store->branches()->value('id');
@@ -197,6 +199,10 @@ class ProductController extends Controller
             'attributes' => ['nullable', 'array'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
+
+        if (array_key_exists('attributes', $validated)) {
+            $validated['attributes'] = $this->normalizeAttributes($validated['attributes']);
+        }
 
         $product->update($validated);
 
@@ -255,5 +261,38 @@ class ProductController extends Controller
         $product->update(['is_active' => false]);
 
         return response()->json(['message' => 'تم حذف المنتج بنجاح.']);
+    }
+
+    private function normalizeAttributes(?array $raw): ?array
+    {
+        if (! $raw) {
+            return null;
+        }
+
+        $sizes = collect($raw['sizes'] ?? [])
+            ->map(fn ($v) => trim((string) $v))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $colors = collect($raw['colors'] ?? [])
+            ->map(fn ($v) => trim((string) $v))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $hasVariants = (bool) ($raw['has_variants'] ?? (! empty($sizes) || ! empty($colors)));
+
+        if (! $hasVariants && empty($sizes) && empty($colors)) {
+            return null;
+        }
+
+        return [
+            'has_variants' => $hasVariants,
+            'sizes' => $sizes,
+            'colors' => $colors,
+        ];
     }
 }

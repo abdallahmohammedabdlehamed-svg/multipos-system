@@ -67,6 +67,13 @@ function downloadCsv(filename, headers, rows) {
   URL.revokeObjectURL(url);
 }
 
+function parseCommaList(text) {
+  return String(text || '')
+    .split(/[,،]/)
+    .map((item) => item.trim())
+    .filter((item, index, arr) => item.length > 0 && arr.indexOf(item) === index);
+}
+
 export default function AdminPanel() {
   const navigate = useNavigate();
 
@@ -95,9 +102,7 @@ export default function AdminPanel() {
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [showReAuthModal, setShowReAuthModal] = useState(false);
 
-  // نافذة تأكيد مخصصة بدلاً من window.confirm
   const [confirmModal, setConfirmModal] = useState(null);
-  // نافذة تفاصيل الفاتورة
   const [selectedOrderDetails, setSelectedOrderDetails] = useState(null);
 
   const [showProductForm, setShowProductForm] = useState(false);
@@ -117,6 +122,9 @@ export default function AdminPanel() {
     has_offer: false,
     warranty_period: '',
     prep_area: '',
+    has_variants: false,
+    sizes_text: '',
+    colors_text: '',
   });
   const [stockModalProduct, setStockModalProduct] = useState(null);
   const [stockAdjust, setStockAdjust] = useState({
@@ -314,11 +322,18 @@ export default function AdminPanel() {
       has_offer: false,
       warranty_period: '',
       prep_area: '',
+      has_variants: false,
+      sizes_text: '',
+      colors_text: '',
     });
     setShowProductForm(true);
   };
 
   const openEditProduct = (prod) => {
+    const attrs = prod.attributes || {};
+    const sizes = Array.isArray(attrs.sizes) ? attrs.sizes : [];
+    const colors = Array.isArray(attrs.colors) ? attrs.colors : [];
+
     setEditingProduct(prod);
     setProductForm({
       name: prod.name || '',
@@ -335,6 +350,11 @@ export default function AdminPanel() {
       has_offer: Boolean(prod.offer),
       warranty_period: prod.warranty || '',
       prep_area: prod.prepArea || '',
+      has_variants: Boolean(
+        attrs.has_variants || sizes.length > 0 || colors.length > 0
+      ),
+      sizes_text: sizes.join(', '),
+      colors_text: colors.join(', '),
     });
     setShowProductForm(true);
   };
@@ -344,6 +364,18 @@ export default function AdminPanel() {
     if (!productForm.name.trim() || productForm.price === '') return;
     setSubmitting(true);
     try {
+      const sizes = parseCommaList(productForm.sizes_text);
+      const colors = parseCommaList(productForm.colors_text);
+      const attributes =
+        businessType === 'clothing' &&
+        (productForm.has_variants || sizes.length > 0 || colors.length > 0)
+          ? {
+              has_variants: true,
+              sizes,
+              colors,
+            }
+          : null;
+
       const payload = {
         name: productForm.name.trim(),
         barcode: productForm.barcode.trim() || null,
@@ -361,6 +393,7 @@ export default function AdminPanel() {
         has_offer: productForm.has_offer,
         warranty_period: productForm.warranty_period.trim() || null,
         prep_area: productForm.prep_area.trim() || null,
+        attributes,
       };
 
       if (editingProduct) {
@@ -670,7 +703,6 @@ export default function AdminPanel() {
       dir="rtl"
       className="min-h-screen w-full bg-linear-to-br from-[#EAEFFA] via-[#F4F6FC] to-[#E3E8FA] flex flex-col"
     >
-      {/* Header */}
       <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
           <div dir="ltr" className="shrink-0 mt-0.5">
@@ -724,7 +756,6 @@ export default function AdminPanel() {
       </header>
 
       <main className="flex-1 max-w-340 w-full mx-auto p-3.5 sm:p-6 space-y-4">
-        {/* شريط التبويبات واختيار الفرع */}
         <div className="bg-white/95 rounded-2xl border border-white shadow-sm p-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
             {TABS.map(({ id, label, Icon }) => {
@@ -795,7 +826,6 @@ export default function AdminPanel() {
           )}
         </div>
 
-        {/* رسائل التنبيه */}
         {feedback.text && (
           <div
             className={`rounded-2xl px-4 py-3 text-xs font-extrabold flex items-center gap-2 border ${
@@ -813,7 +843,6 @@ export default function AdminPanel() {
           </div>
         )}
 
-        {/* 1. تبويب المنتجات والمخزون */}
         {activeTab === 'products' && (
           <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5 space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
@@ -983,6 +1012,63 @@ export default function AdminPanel() {
                     />
                   )}
                 </div>
+
+                {businessType === 'clothing' && (
+                  <div className="bg-white border border-slate-200/80 rounded-2xl p-3 space-y-2.5 text-xs">
+                    <label className="inline-flex items-center gap-2 font-extrabold text-[#1A1D38] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={productForm.has_variants}
+                        onChange={(e) =>
+                          setProductForm({
+                            ...productForm,
+                            has_variants: e.target.checked,
+                          })
+                        }
+                      />
+                      <span>هذا المنتج له مقاسات وألوان خاصة به</span>
+                    </label>
+
+                    {productForm.has_variants && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#646A85] mb-1">
+                            مقاسات هذا المنتج (افصل بفاصلة)
+                          </label>
+                          <input
+                            type="text"
+                            value={productForm.sizes_text}
+                            onChange={(e) =>
+                              setProductForm({
+                                ...productForm,
+                                sizes_text: e.target.value,
+                              })
+                            }
+                            placeholder="مثال: S, M, L, XL أو مقاس موحد"
+                            className="w-full bg-[#F6F7FC] border border-slate-200 rounded-xl px-3 py-2 font-bold text-[#1A1D38] outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#646A85] mb-1">
+                            ألوان هذا المنتج (افصل بفاصلة)
+                          </label>
+                          <input
+                            type="text"
+                            value={productForm.colors_text}
+                            onChange={(e) =>
+                              setProductForm({
+                                ...productForm,
+                                colors_text: e.target.value,
+                              })
+                            }
+                            placeholder="مثال: أسود، كحلي، زيتي"
+                            className="w-full bg-[#F6F7FC] border border-slate-200 rounded-xl px-3 py-2 font-bold text-[#1A1D38] outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                   <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-[#5A5E78]">
@@ -1186,7 +1272,6 @@ export default function AdminPanel() {
           </section>
         )}
 
-        {/* 2. تبويب الفروع */}
         {activeTab === 'branches' && (
           <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5 space-y-5">
             <form
@@ -1271,7 +1356,6 @@ export default function AdminPanel() {
           </section>
         )}
 
-        {/* 3. تبويب موظفي الكاشير */}
         {activeTab === 'employees' && (
           <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5 space-y-5">
             <form
@@ -1437,7 +1521,6 @@ export default function AdminPanel() {
           </section>
         )}
 
-        {/* 4. تبويب الفواتير والاسترجاع */}
         {activeTab === 'orders' && (
           <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-4 sm:p-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -1576,7 +1659,6 @@ export default function AdminPanel() {
           </section>
         )}
 
-        {/* 5. تبويب أمان الإدارة */}
         {activeTab === 'security' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <section className="bg-white/95 rounded-3xl border border-white shadow-sm p-5 sm:p-6 space-y-4">
@@ -1758,7 +1840,6 @@ export default function AdminPanel() {
         )}
       </main>
 
-      {/* نافذة تأكيد مخصصة */}
       {confirmModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-100 space-y-4">
@@ -1800,7 +1881,6 @@ export default function AdminPanel() {
         </div>
       )}
 
-      {/* نافذة تفاصيل الفاتورة */}
       {selectedOrderDetails && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-100 space-y-3.5 text-xs">

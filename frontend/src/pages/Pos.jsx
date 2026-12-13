@@ -146,7 +146,6 @@ export default function Pos() {
   const [showHeldList, setShowHeldList] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState(null);
 
-  // ملخص سريع لجلسة الكاشير الحالية
   const [sessionStats, setSessionStats] = useState({
     count: 0,
     total: 0,
@@ -182,7 +181,6 @@ export default function Pos() {
 
   const [adminGateTarget, setAdminGateTarget] = useState(null);
 
-  // خيارات الأنشطة
   const [selectedSize, setSelectedSize] = useState('L');
   const [selectedColor, setSelectedColor] = useState('أسود');
   const [weightKg, setWeightKg] = useState(1);
@@ -191,12 +189,10 @@ export default function Pos() {
   const [tableNumber, setTableNumber] = useState('T-01');
   const [kitchenNote, setKitchenNote] = useState('');
 
-  // بيانات العميل السريعة (اختيارية)
   const [showCustomerBox, setShowCustomerBox] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
 
-  // الدفع والفاتورة
   const [discountAmount, setDiscountAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [paidAmount, setPaidAmount] = useState('');
@@ -433,13 +429,28 @@ export default function Pos() {
     applySwitch(pendingSwitch.type, pendingSwitch.targetId);
   };
 
+  const getProductUnitPrice = (product) => {
+    const basePrice = Number(product.price ?? 0);
+    if (businessType === 'clothing' && settings.sale_mode === 'wholesale') {
+      if (
+        product.wholesale_price != null &&
+        Number(product.wholesale_price) > 0
+      ) {
+        return Number(product.wholesale_price);
+      }
+      return Math.round(basePrice * 0.85);
+    }
+    return basePrice;
+  };
+
   const addToCart = (product) => {
     setLastReceipt(null);
     setStockAlertMsg('');
 
     const availableStock = Number(product.stock ?? 0);
+    const isWeightedItem = Boolean(product.weighted ?? product.is_weighted);
     const qty =
-      businessType === 'supermarket' && product.weighted && hasWeightSales
+      businessType === 'supermarket' && isWeightedItem && hasWeightSales
         ? Math.max(0.1, Number(weightKg) || 1)
         : 1;
 
@@ -461,11 +472,7 @@ export default function Pos() {
       return;
     }
 
-    const unitPrice =
-      businessType === 'clothing' && settings.sale_mode === 'wholesale'
-        ? Number(product.wholesale_price || Math.round(product.price * 0.85))
-        : Number(product.price);
-
+    const unitPrice = getProductUnitPrice(product);
     const meta = {};
     const metaParts = [];
 
@@ -822,7 +829,6 @@ export default function Pos() {
       dir="rtl"
       className="min-h-screen w-full bg-linear-to-br from-[#EAEFFA] via-[#F4F6FC] to-[#E3E8FA] flex flex-col"
     >
-      {/* أنماط طباعة الإيصال النظيفة */}
       <style>{`
         @media print {
           body * {
@@ -908,9 +914,7 @@ export default function Pos() {
             </button>
           </div>
 
-          {/* أزرار الهيدر */}
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-            {/* ملخص الجلسة الحالية */}
             <div className="col-span-2 sm:col-span-1 bg-indigo-50/80 border border-indigo-100 rounded-xl px-3 py-1.5 flex items-center justify-between sm:justify-start gap-2 text-xs">
               <span className="inline-flex items-center gap-1 font-bold text-[#4B3EC4]">
                 <WalletCards className="w-3.5 h-3.5 shrink-0" />
@@ -1001,7 +1005,6 @@ export default function Pos() {
           </div>
         </div>
 
-        {/* شريط التبديل بين الأنشطة والفروع + البحث والباركود */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pt-2 border-t border-slate-100">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2">
             <label className="flex items-center justify-between sm:justify-start gap-1.5 bg-[#F6F7FC] border border-slate-200/80 rounded-xl px-3 py-2 text-xs">
@@ -1077,7 +1080,6 @@ export default function Pos() {
         </div>
       </header>
 
-      {/* نافذة التحقق من صلاحية المدير */}
       <AdminGateModal
         isOpen={Boolean(adminGateTarget)}
         onClose={() => setAdminGateTarget(null)}
@@ -1089,7 +1091,6 @@ export default function Pos() {
         }}
       />
 
-      {/* تحذير تبديل النشاط أو الفرع */}
       {pendingSwitch && (
         <div className="no-print fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-100 space-y-4">
@@ -1133,7 +1134,6 @@ export default function Pos() {
         </div>
       )}
 
-      {/* نافذة معاينة وطباعة الإيصال */}
       {showReceiptModal && lastReceipt && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-100 space-y-4">
@@ -1253,9 +1253,8 @@ export default function Pos() {
         </div>
       )}
 
-      {/* جسم صفحة الكاشير */}
+      {/* Main POS Body */}
       <main className="no-print flex-1 max-w-360 w-full mx-auto p-3.5 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Categories Sidebar */}
         <aside className="lg:col-span-2 bg-white/95 rounded-2xl border border-white shadow-sm p-3 h-fit">
           <p className="text-[11px] font-extrabold text-[#646A85] px-2 mb-2">
             التصنيفات
@@ -1316,7 +1315,6 @@ export default function Pos() {
           </div>
         </aside>
 
-        {/* Products Area */}
         <section className="lg:col-span-6 space-y-3.5 min-w-0">
           {businessType === 'clothing' && settings.sizes_colors && (
             <div className="bg-white/95 rounded-2xl border border-white shadow-sm p-3 flex flex-wrap items-center justify-between gap-3">
@@ -1512,14 +1510,11 @@ export default function Pos() {
                 const threshold = Number(product.low_stock_threshold ?? 5);
                 const isOutOfStock = stockQty <= 0;
                 const isLowStock = stockQty > 0 && stockQty <= threshold;
-                const displayPrice =
-                  businessType === 'clothing' &&
-                  settings.sale_mode === 'wholesale'
-                    ? Number(
-                        product.wholesale_price ||
-                          Math.round(product.price * 0.85)
-                      )
-                    : Number(product.price);
+                const displayPrice = getProductUnitPrice(product);
+                const hasOffer = Boolean(product.offer ?? product.has_offer);
+                const warrantyVal =
+                  product.warranty ?? product.warranty_period;
+                const prepAreaVal = product.prepArea ?? product.prep_area;
 
                 return (
                   <button
@@ -1535,7 +1530,7 @@ export default function Pos() {
                         <h2 className="text-sm font-extrabold text-[#1A1D38] truncate">
                           {product.name}
                         </h2>
-                        {product.offer && (
+                        {hasOffer && (
                           <span className="text-[10px] font-extrabold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full shrink-0">
                             عرض
                           </span>
@@ -1543,13 +1538,9 @@ export default function Pos() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#646A85] mt-1">
-                        {product.warranty && (
-                          <span>ضمان: {product.warranty}</span>
-                        )}
+                        {warrantyVal && <span>ضمان: {warrantyVal}</span>}
                         {product.unit && <span>الوحدة: {product.unit}</span>}
-                        {product.prepArea && (
-                          <span>التحضير: {product.prepArea}</span>
-                        )}
+                        {prepAreaVal && <span>التحضير: {prepAreaVal}</span>}
                         <span
                           className={`font-bold ${
                             isOutOfStock
@@ -1580,7 +1571,6 @@ export default function Pos() {
           </div>
         </section>
 
-        {/* Shopping Cart & Checkout */}
         <aside className="lg:col-span-4 bg-white/95 backdrop-blur-md rounded-3xl border border-white shadow-xl shadow-indigo-950/5 p-4 sm:p-5 flex flex-col justify-between h-fit lg:sticky lg:top-4">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
