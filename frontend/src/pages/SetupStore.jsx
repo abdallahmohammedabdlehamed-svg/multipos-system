@@ -33,33 +33,30 @@ const CURRENCIES = [
 
 const MAX_BRANCHES = 50;
 
+function safeParseJson(raw) {
+  try {
+    return JSON.parse(raw || 'null');
+  } catch {
+    return null;
+  }
+}
+
 export default function SetupStore() {
   const navigate = useNavigate();
 
   const storedUser =
     authService.getUser?.() ||
-    JSON.parse(
+    safeParseJson(
       localStorage.getItem('multipos_user') ||
-        sessionStorage.getItem('multipos_user') ||
-        'null'
+        sessionStorage.getItem('multipos_user')
     );
 
-  const [initialStore] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('multipos_store') || 'null');
-    } catch {
-      return null;
-    }
-  });
-  const [initialSelected] = useState(() => {
-    try {
-      return JSON.parse(
-        localStorage.getItem('multipos_selected_business') || 'null'
-      );
-    } catch {
-      return null;
-    }
-  });
+  const [initialStore] = useState(() =>
+    safeParseJson(localStorage.getItem('multipos_store'))
+  );
+  const [initialSelected] = useState(() =>
+    safeParseJson(localStorage.getItem('multipos_selected_business'))
+  );
 
   const [businessType, setBusinessType] = useState(
     initialStore?.business_type || initialSelected?.id || 'clothing'
@@ -207,10 +204,9 @@ export default function SetupStore() {
       const activeUser =
         storedUser ||
         authService.getUser?.() ||
-        JSON.parse(
+        safeParseJson(
           localStorage.getItem('multipos_user') ||
-            sessionStorage.getItem('multipos_user') ||
-            'null'
+            sessionStorage.getItem('multipos_user')
         );
 
       setOnboardingCompleted(activeUser, true);
@@ -242,7 +238,7 @@ export default function SetupStore() {
   return (
     <div
       dir="ltr"
-      className="min-h-screen lg:h-screen w-full bg-linear-to-br from-[#EAEFFA] via-[#F4F6FC] to-[#E3E8FA] flex flex-col lg:flex-row relative overflow-x-hidden lg:overflow-hidden"
+      className="min-h-screen w-full bg-linear-to-br from-[#EAEFFA] via-[#F4F6FC] to-[#E3E8FA] flex flex-col lg:flex-row relative overflow-x-hidden"
     >
       {/* صورة الخلفية الجانبية */}
       <div className="hidden lg:block fixed inset-y-0 left-0 h-screen aspect-square max-w-[44vw] pointer-events-none select-none z-0">
@@ -349,7 +345,7 @@ export default function SetupStore() {
       {/* الجانب الأيمن */}
       <main
         dir="rtl"
-        className="flex-1 flex flex-col justify-between px-3.5 sm:px-8 lg:px-10 py-3 sm:py-4 lg:py-6 relative z-10 overflow-y-auto lg:overflow-hidden"
+        className="flex-1 flex flex-col justify-between px-3.5 sm:px-8 lg:px-10 py-3 sm:py-4 relative z-10"
       >
         {/* الشريط العلوي */}
         <header className="flex items-center justify-between lg:justify-start gap-2 w-full shrink-0">
@@ -385,24 +381,24 @@ export default function SetupStore() {
         </header>
 
         {/* القسم الأوسط */}
-        <section className="w-full max-w-205 mx-auto my-auto py-2">
+        <section className="w-full max-w-205 mx-auto my-auto py-2 pb-4">
           <OnboardingStepper currentStep={3} />
 
-          <div className="text-center mb-2.5">
-            <h1 className="text-xl sm:text-[26px] font-extrabold text-[#1A1D38]">
+          <div className="text-center mb-2">
+            <h1 className="text-xl sm:text-[25px] font-extrabold text-[#1A1D38]">
               {config.pageTitle}
             </h1>
-            <p className="text-xs sm:text-sm font-medium text-[#5A5E78] mt-0.5">
+            <p className="text-xs sm:text-[13px] font-medium text-[#5A5E78]">
               أكمل بعض البيانات الأساسية لتجهيز نظامك حسب نشاطك
             </p>
           </div>
 
           <form
             onSubmit={handleCompleteSetup}
-            className="bg-white/95 backdrop-blur-md rounded-3xl border border-white shadow-xl shadow-indigo-950/5 p-3.5 sm:px-5 sm:py-3.5 space-y-2.5 mb-2"
+            className="bg-white/95 backdrop-blur-md rounded-3xl border border-white shadow-xl shadow-indigo-950/5 p-3 sm:px-5 sm:py-3 space-y-2"
           >
             {/* شريط معاينة سريعة وإعادة ضبط */}
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F6F7FC] border border-slate-200/70 rounded-2xl px-3 py-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F6F7FC] border border-slate-200/70 rounded-2xl px-3 py-1 text-[11px]">
               <div className="flex flex-wrap items-center gap-2 font-bold text-[#4B3EC4]">
                 <span className="inline-flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5" />
@@ -429,14 +425,14 @@ export default function SetupStore() {
             </div>
 
             {/* الصف الأول */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 p-2.5 sm:p-3">
-                <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#1A1D38] mb-1.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 p-2 sm:p-2.5">
+                <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#1A1D38] mb-1">
                   <Store className="w-4 h-4 text-[#5344D6]" />
                   <span>اسم المحل التجاري</span>
                   <span className="text-red-500">*</span>
                 </label>
-                <div className="flex items-center gap-2 bg-white rounded-xl px-3 py-2 border border-slate-200 focus-within:border-[#5344D6] transition">
+                <div className="flex items-center gap-2 bg-white rounded-xl px-3 py-1.5 border border-slate-200 focus-within:border-[#5344D6] transition">
                   <Store className="w-4 h-4 text-slate-400 shrink-0" />
                   <input
                     type="text"
@@ -452,8 +448,8 @@ export default function SetupStore() {
               </div>
 
               {config.hasSaleMode ? (
-                <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 p-2.5 sm:p-3">
-                  <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#1A1D38] mb-1.5">
+                <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 p-2 sm:p-2.5">
+                  <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#1A1D38] mb-1">
                     <Tag className="w-4 h-4 text-[#5344D6]" />
                     <span>نوع البيع</span>
                     <span className="text-red-500">*</span>
@@ -469,7 +465,7 @@ export default function SetupStore() {
                           key={mode.id}
                           type="button"
                           onClick={() => setSaleMode(mode.id)}
-                          className={`py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 border transition cursor-pointer ${
+                          className={`py-1.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 border transition cursor-pointer ${
                             active
                               ? 'bg-[#ECE8FF] border-[#5344D6] text-[#4B3EC4]'
                               : 'bg-white border-slate-200 text-[#5A5E78] hover:border-indigo-300'
@@ -493,15 +489,15 @@ export default function SetupStore() {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 p-2.5 sm:p-3">
-                  <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#1A1D38] mb-1.5">
+                <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 p-2 sm:p-2.5">
+                  <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#1A1D38] mb-1">
                     <Coins className="w-4 h-4 text-[#5344D6]" />
                     <span>العملة الأساسية</span>
                   </label>
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="w-full bg-white rounded-xl px-3 py-2 border border-slate-200 text-sm font-bold text-[#1A1D38] outline-none focus:border-[#5344D6] cursor-pointer"
+                    className="w-full bg-white rounded-xl px-3 py-1.5 border border-slate-200 text-sm font-bold text-[#1A1D38] outline-none focus:border-[#5344D6] cursor-pointer"
                   >
                     {CURRENCIES.map((c) => (
                       <option key={c.code} value={c.code}>
@@ -514,34 +510,34 @@ export default function SetupStore() {
             </div>
 
             {/* مفاتيح التفعيل */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
               {config.toggles.map(({ key, title, subtitle, Icon }) => {
                 const isEnabled = Boolean(togglesState[key]);
                 return (
                   <div
                     key={key}
                     onClick={() => handleToggle(key)}
-                    className={`rounded-2xl px-3.5 py-2.5 border flex items-center justify-between gap-3 transition cursor-pointer select-none ${
+                    className={`rounded-2xl px-3 py-2 border flex items-center justify-between gap-2.5 transition cursor-pointer select-none ${
                       isEnabled
                         ? 'bg-[#F5F3FF] border-indigo-200/90'
                         : 'bg-[#F8F9FC] border-slate-200/75 opacity-85'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
                       <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition ${
+                        className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition ${
                           isEnabled
                             ? 'bg-[#5344D6] text-white shadow-xs'
                             : 'bg-slate-200/80 text-slate-500'
                         }`}
                       >
-                        <Icon className="w-4 h-4" />
+                        <Icon className="w-3.5 h-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-[13px] font-extrabold text-[#1A1D38] leading-snug">
+                        <h3 className="text-xs font-extrabold text-[#1A1D38] leading-tight">
                           {title}
                         </h3>
-                        <p className="text-[11px] font-medium text-[#646A85] leading-snug">
+                        <p className="text-[10.5px] font-medium text-[#646A85] leading-tight">
                           {subtitle}
                         </p>
                       </div>
@@ -555,13 +551,13 @@ export default function SetupStore() {
                         e.stopPropagation();
                         handleToggle(key);
                       }}
-                      className={`w-11 h-6 rounded-full p-0.5 transition-colors duration-200 shrink-0 cursor-pointer ${
+                      className={`w-10 h-5.5 rounded-full p-0.5 transition-colors duration-200 shrink-0 cursor-pointer ${
                         isEnabled ? 'bg-[#5344D6]' : 'bg-slate-300'
                       }`}
                     >
                       <span
-                        className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
-                          isEnabled ? '-translate-x-5' : 'translate-x-0'
+                        className={`block w-4.5 h-4.5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                          isEnabled ? '-translate-x-4.5' : 'translate-x-0'
                         }`}
                       />
                     </button>
@@ -572,20 +568,20 @@ export default function SetupStore() {
 
             {/* الصف السفلي المشترك */}
             <div
-              className={`grid grid-cols-1 gap-2 ${
+              className={`grid grid-cols-1 gap-1.5 ${
                 config.hasSaleMode ? 'md:grid-cols-3' : 'md:grid-cols-2'
               }`}
             >
               {config.hasSaleMode && (
-                <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 px-3.5 py-2 flex flex-col justify-center">
-                  <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#1A1D38] mb-1">
+                <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 px-3 py-1.5 flex flex-col justify-center">
+                  <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#1A1D38] mb-0.5">
                     <Coins className="w-3.5 h-3.5 text-[#5344D6]" />
                     <span>العملة الأساسية</span>
                   </label>
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="w-full bg-white rounded-xl px-2.5 py-1.5 border border-slate-200 text-xs font-bold text-[#1A1D38] outline-none focus:border-[#5344D6] cursor-pointer"
+                    className="w-full bg-white rounded-xl px-2.5 py-1 border border-slate-200 text-xs font-bold text-[#1A1D38] outline-none focus:border-[#5344D6] cursor-pointer"
                   >
                     {CURRENCIES.map((c) => (
                       <option key={c.code} value={c.code}>
@@ -596,10 +592,10 @@ export default function SetupStore() {
                 </div>
               )}
 
-              <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 px-3 py-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-[#ECE8FF] text-[#5344D6] flex items-center justify-center shrink-0">
-                    <Percent className="w-4 h-4" />
+                  <div className="w-7 h-7 rounded-xl bg-[#ECE8FF] text-[#5344D6] flex items-center justify-center shrink-0">
+                    <Percent className="w-3.5 h-3.5" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-[#1A1D38]">
@@ -617,14 +613,14 @@ export default function SetupStore() {
                   step="0.5"
                   value={taxRate}
                   onChange={(e) => setTaxRate(e.target.value)}
-                  className="w-20 bg-white rounded-xl py-1.5 px-2.5 border border-slate-200 text-center text-sm font-extrabold text-[#1A1D38] outline-none focus:border-[#5344D6] shrink-0"
+                  className="w-20 bg-white rounded-xl py-1 px-2 border border-slate-200 text-center text-sm font-extrabold text-[#1A1D38] outline-none focus:border-[#5344D6] shrink-0"
                 />
               </div>
 
-              <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div className="rounded-2xl bg-[#F6F7FC] border border-slate-200/80 px-3 py-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-[#ECE8FF] text-[#5344D6] flex items-center justify-center shrink-0">
-                    <Building2 className="w-4 h-4" />
+                  <div className="w-7 h-7 rounded-xl bg-[#ECE8FF] text-[#5344D6] flex items-center justify-center shrink-0">
+                    <Building2 className="w-3.5 h-3.5" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-[#1A1D38]">
@@ -671,12 +667,12 @@ export default function SetupStore() {
             )}
 
             {/* أزرار التنقل */}
-            <div className="pt-1 flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+            <div className="pt-1 pb-0.5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => navigate('/')}
-                className="w-full sm:w-44 py-2.5 px-5 rounded-2xl border-2 border-[#5344D6]/30 bg-white hover:bg-[#F5F3FF] text-[#4B3EC4] font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full sm:w-40 py-2 px-4 rounded-2xl border-2 border-[#5344D6]/30 bg-white hover:bg-[#F5F3FF] text-[#4B3EC4] font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
               >
                 <ArrowRight className="w-4 h-4 stroke-[2.6]" />
                 <span>رجوع</span>
@@ -685,7 +681,7 @@ export default function SetupStore() {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex-1 w-full bg-linear-to-l from-[#4333BF] via-[#5344D6] to-[#6B5CE7] hover:opacity-95 disabled:opacity-70 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base py-3 px-6 rounded-2xl shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-3 transition cursor-pointer"
+                className="flex-1 w-full bg-linear-to-l from-[#4333BF] via-[#5344D6] to-[#6B5CE7] hover:opacity-95 disabled:opacity-70 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base py-2.5 px-6 rounded-2xl shadow-lg shadow-indigo-500/30 flex items-center justify-center gap-3 transition cursor-pointer"
               >
                 {saving ? (
                   <>
