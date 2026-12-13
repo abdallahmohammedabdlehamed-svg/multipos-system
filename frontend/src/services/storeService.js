@@ -1,5 +1,5 @@
 import { apiRequest } from './apiClient';
-import { setOnboardingCompleted } from './onboardingFlow';
+import { setOnboardingCompleted } from '../utils/onboardingFlow';
 
 function getActiveStorage() {
   if (localStorage.getItem('multipos_token')) return localStorage;
